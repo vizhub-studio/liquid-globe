@@ -1,4 +1,4 @@
-import { createGeographicFocus } from "../../../examples/globe/geographic-focus.mjs";
+import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue } from "../../../examples/globe/geographic-focus.mjs";
 import { orthographicViewCone } from "../../../examples/globe/cull.mjs";
 import {
   createGlobeInteraction,
@@ -183,13 +183,20 @@ export function mountGlobe(root) {
   });
   const international = internationalMode(params, transport);
   let catalogStatus = international === "0" ? "disabled" : "loading";
+  const availability = createSubdivisionAvailability({ internationalEnabled: international !== "0" });
+  const unavailableCue = createUnavailableSubdivisionCue();
   if (international !== "0") {
     const catalogRequest =
       international === "cdn"
-        ? loadGeoPacksConfigs(topojson, geometryCache.fetch)
+        ? loadGeoPacksConfigs(topojson, geometryCache.fetch, (codes) => {
+            if (!disposed) availability.setCountries(codes);
+          })
         : loadRegionalCatalog(() =>
             geometryCache.fetch(asset("regional/catalog.json")),
-          ).then(configs);
+          ).then((catalog) => {
+            if (!disposed) availability.setCountries(catalog.filter((r) => r.level === "ADM1").map((r) => r.iso));
+            return configs(catalog);
+          });
     if (international === "cdn") {
       const credits = document.createElement("a");
       credits.href = GEO_PACKS_CREDITS;
@@ -414,6 +421,7 @@ export function mountGlobe(root) {
   }
   let sceneDirty = true, lastPulseDraw = -Infinity;
   let loadingParents = [], overlays = [];
+  let unavailableSubdivision = null, subdivisionDisplayEnabled = false;
   function schedule(dirty = true) {
     if (dirty) {
       sceneDirty = true;
@@ -431,7 +439,7 @@ export function mountGlobe(root) {
         lastPulseDraw = time;
         render(refresh, time);
       }
-      if (moving || sceneDirty || (!reducedMotion && loadingParents.length))
+      if (moving || sceneDirty || (!reducedMotion && loadingParents.length) || unavailableSubdivision?.pending)
         schedule(false);
     });
   }
@@ -448,6 +456,7 @@ export function mountGlobe(root) {
       const viewState = { ...state, viewCone: orthographicViewCone(state) };
       if (refresh) {
         const regionalEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
+        subdivisionDisplayEnabled = regionalEnabled;
         focus = resolveFocus(viewState, regionalEnabled);
         overlays = regional.update(viewState, {
           enabled: regionalEnabled,
@@ -457,9 +466,12 @@ export function mountGlobe(root) {
         });
         loadingParents = regional.loadingParents();
       }
+      unavailableSubdivision = unavailableCue.update(focus, availability, time, reducedMotion);
       const drawn = draw(
         {
           ...viewState,
+          subdivisionCountries: subdivisionDisplayEnabled ? availability.countries() : undefined,
+          unavailableSubdivision,
           loadingParents,
           loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
           loadingStateFeatures,
