@@ -96,6 +96,9 @@ export default function App() {
             <label>
               <input id="show-quadtree" type="checkbox" /> Show quadtree
             </label>
+            <label>
+              <input id="focused-subdivisions" type="checkbox" defaultChecked /> Focused subdivisions
+            </label>
           </details>
           <details id="data-source">
             <summary>Data source</summary>

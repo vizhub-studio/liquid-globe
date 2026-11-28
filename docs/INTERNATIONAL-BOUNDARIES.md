@@ -147,3 +147,22 @@ viewport culling and incremental drawing budget. Colors can repeat for
 different datasets; coincident cells are deduplicated within each tree.
 Check a wide European viewport at ADM1 activation zoom, including more than
 six eligible countries, rapid panning and zooming, and worker eviction.
+
+## Focused subdivisions (React globe)
+
+Settings > Rendering > Focused subdivisions is on by default. Turn it off to
+restore all-visible regional loading. The preference is stored locally;
+`?focused=0` temporarily selects all-visible mode. The camera center selects
+one country at 3x (exit 2.7x); at 6x (exit 5.4x) the US state containing the
+center selects its counties. State boundaries remain for context. Neighboring
+countries' ADM1 and other states' county workers and quadtrees are excluded
+before scheduling. A small boundary margin stabilizes focus. The regional LOD
+and view-cone culling remain unchanged.
+
+The first county request still downloads the shared nationwide US atlas;
+only the selected state's mesh is preprocessed. The download cache is shared
+across state changes and scoped prepared geometry is cached separately.
+International ADM2 without a reliable ADM1 parent mapping is suppressed in
+focused mode; ADM1 remains visible. All-visible mode retains existing ADM2.
+Inspect Subdivision focus, Regional layers, and Geometry cache diagnostics to
+compare the policies.

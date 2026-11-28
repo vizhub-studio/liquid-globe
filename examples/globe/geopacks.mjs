@@ -39,6 +39,8 @@ export function geoPacksConfigs(inventory, world, topojson) {
     seen.add(iso);
     configs.push({
       id: iso.toLowerCase() + "-adm1",
+      country: iso,
+      adminLevel: 1,
       url: GEO_PACKS_BASE + "countries/" + iso + ".adm1.topo.json",
       autoObject: true,
       // World outlines are only an approximation to subdivision extents.

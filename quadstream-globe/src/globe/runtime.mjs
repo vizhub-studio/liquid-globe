@@ -1,3 +1,4 @@
+import { createGeographicFocus } from "../../../examples/globe/geographic-focus.mjs";
 import { orthographicViewCone } from "../../../examples/globe/cull.mjs";
 import {
   createGlobeInteraction,
@@ -139,6 +140,32 @@ export function mountGlobe(root) {
     abort,
     disposed = false;
   const geometryCache = createGeometryCache();
+  const focusResolver = createGeographicFocus(d3.geoContains);
+  const FOCUS_KEY = "quadstream-globe-focused-subdivisions";
+  const focusControl = $("focused-subdivisions");
+  try {
+    focusControl.checked = localStorage.getItem(FOCUS_KEY) !== "false";
+  } catch {
+    focusControl.checked = true;
+  }
+  if (params.has("focused")) focusControl.checked = params.get("focused") !== "0";
+  let focus = null, stateIndexRequested = false;
+  function resolveFocus(view, enabled) {
+    if (!focusControl.checked) return null;
+    if (!enabled) return {};
+    const resolved = focusResolver.resolve(view);
+    if (resolved.country === "USA" && !stateIndexRequested && params.get("counties") !== "0") {
+      stateIndexRequested = true;
+      geometryCache.load(geometryAsset("us/states-10m.json")).then(({ data }) => {
+        if (disposed) return;
+        focusResolver.setStates(topojson.feature(data, data.objects.states).features);
+        schedule();
+      }).catch((error) => {
+        if (!disposed) console.warn("State focus unavailable", error);
+      });
+    }
+    return resolved;
+  }
   const regional = createRegionalLayers({
     loadGeometry: async (url) => (await geometryCache.load(url)).data,
     configs: configs(),
@@ -278,6 +305,7 @@ export function mountGlobe(root) {
       "Atlas payload: " + atlasBytes + " bytes | geometry queries: " + requests,
       "Geometry cache: " + JSON.stringify({ ...geometryCache.stats(), byUrl: undefined }),
       "Regional cache: " + JSON.stringify(regional.cacheStats()),
+      "Subdivision focus: " + (focus === null ? "all visible" : JSON.stringify(focus)),
       "Geometry transport: " + transport,
       "International catalog: " + catalogStatus,
       "Regional layers: " +
@@ -317,6 +345,7 @@ export function mountGlobe(root) {
       quadtreeStats: JSON.stringify(qt ?? null),
       lineStats: JSON.stringify(lineStats),
       regionalLayers: JSON.stringify(regional.status()),
+      subdivisionFocus: JSON.stringify(focus),
       geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
     });
   }
@@ -399,12 +428,11 @@ export function mountGlobe(root) {
             : null;
       const minimapGeojson = minimapFrame?.geojson ?? null;
       const viewState = { ...state, viewCone: orthographicViewCone(state) };
+      const regionalEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
+      focus = resolveFocus(viewState, regionalEnabled);
       const overlays = regional.update(viewState, {
-        enabled:
-          ready &&
-          Boolean(activeGeojson) &&
-          !selectedFile &&
-          sourceName !== "fixture",
+        enabled: regionalEnabled,
+        focus,
         original: $("mode").value === "original",
         level: targetLevelForView(),
       });
@@ -570,6 +598,7 @@ export function mountGlobe(root) {
     frame = undefined;
     minimapFrame = undefined;
     original = undefined;
+    focusResolver.setCountries([]);
     quadtree = [];
     requests = 0;
     atlasBytes = 0;
@@ -611,6 +640,7 @@ export function mountGlobe(root) {
         original = undefined;
         throw new Error("Expected polygon countries");
       }
+      focusResolver.setCountries(original.features);
       schedule();
       setStatus("Preparing spherical geometry…", "loading");
       const current = new GlobeWorkerClient(
@@ -725,6 +755,12 @@ export function mountGlobe(root) {
   }
   listen($("smooth"), "change", applyNav);
   listen($("show-quadtree"), "change", schedule);
+  listen(focusControl, "change", () => {
+    try {
+      localStorage.setItem(FOCUS_KEY, String(focusControl.checked));
+    } catch { /* storage is optional */ }
+    schedule();
+  });
   listen($("reset"), "click", reset);
   listen($("retry"), "click", () => void init());
   listen($("atlas"), "change", () => {

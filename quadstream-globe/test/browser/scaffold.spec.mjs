@@ -54,3 +54,17 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(link).toBeInViewport();
 });
+
+
+test("focused subdivisions default on and persist opt-out", async ({ page }) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.goto(entry + "?fixture=1");
+  await page.locator("#settings-toggle").click();
+  const toggle = page.locator("#focused-subdivisions");
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await expect(toggle).not.toBeChecked();
+  await page.reload();
+  await page.locator("#settings-toggle").click();
+  await expect(toggle).not.toBeChecked();
+});

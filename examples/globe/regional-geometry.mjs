@@ -2,10 +2,11 @@
 // TopoJSON's mesh filter only receives the first and last owners of an arc.
 // At quantized multi-owner junctions those owners may be in different states
 // even when two distinct counties in one state share the arc.
-function sameStateMesh(topology, object, topojson) {
+function sameStateMesh(topology, object, topojson, stateId) {
   const byState = new Map();
   for (const geometry of object.geometries) {
-    const state = String(geometry.id).slice(0, 2);
+    const state = String(geometry.id).padStart(5, "0").slice(0, 2);
+    if (stateId && state !== stateId) continue;
     if (!byState.has(state)) byState.set(state, []);
     byState.get(state).push(geometry);
   }
@@ -33,7 +34,7 @@ export function internalBoundaryMesh(topology, config, topojson) {
   const object = topology.objects?.[config.object];
   if (!object) throw new Error("Missing regional object: " + config.object);
   const mesh = config.sameState
-    ? sameStateMesh(topology, object, topojson)
+    ? sameStateMesh(topology, object, topojson, config.stateId)
     : topojson.mesh(
         topology,
         object,

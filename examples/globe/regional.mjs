@@ -1,4 +1,5 @@
 import { isCapVisible, lonLatToVec, orthographicViewCone } from "./cull.mjs";
+import { focusedLayerEligible } from "./geographic-focus.mjs";
 import { improvesLod } from "./lod.mjs";
 import { createWeightedCache, estimateGeometryBytes, MiB } from "./geometry-cache.mjs";
 
@@ -27,6 +28,8 @@ const usCaps = [
 export function regionalConfig({ counties = true, catalog = [] } = {}) {
   const states = {
     id: "us-states",
+    country: "USA",
+    adminLevel: 1,
     url: "../../node_modules/us-atlas/states-10m.json",
     object: "states",
     caps: usCaps,
@@ -43,6 +46,7 @@ export function regionalConfig({ counties = true, catalog = [] } = {}) {
         {
           ...states,
           id: "us-counties",
+          adminLevel: 2,
           url: "../../node_modules/us-atlas/counties-10m.json",
           object: "counties",
           sameState: true,
@@ -60,6 +64,8 @@ export function regionalConfig({ counties = true, catalog = [] } = {}) {
       .filter((r) => counties || r.level === "ADM1")
       .map((r) => ({
         id: r.id,
+        country: r.iso,
+        adminLevel: r.level === "ADM1" ? 1 : 2,
         url: new URL("./regional-data/" + r.file, import.meta.url).href,
         object: r.object,
         caps: r.caps,
@@ -136,6 +142,7 @@ export function createRegionalLayers({
   const key = (layer) => JSON.stringify([
     layer.config.url, layer.config.object, Boolean(layer.config.autoObject),
     Boolean(layer.config.includeExternal), Boolean(layer.config.sameState),
+    layer.config.stateId ?? null,
   ]);
   const layers = configs.map((config) => ({
     config,
@@ -302,12 +309,19 @@ export function createRegionalLayers({
         warning,
         rendered,
       })),
-    update(state, { enabled, level }) {
+    update(state, { enabled, level, focus = null }) {
       const overlays = [];
+      if (enabled && focus?.country === "USA" && focus.state) {
+        const template = layers.find((layer) => layer.config.id === "us-counties")?.config;
+        const id = "us-counties-" + focus.state;
+        if (template && !layers.some((layer) => layer.config.id === id))
+          layers.push({ config: { ...template, id, stateId: focus.state }, active: false, phase: "idle" });
+      }
       const cone = orthographicViewCone(state);
       const candidates = layers.filter((layer) => {
         layer.active =
-          enabled && layerActive(layer.config, state, layer.active, cone);
+          enabled && focusedLayerEligible(layer.config, focus) &&
+          layerActive(layer.config, state, layer.active, cone);
         return layer.active && layer.config.international;
       });
       const distance = (layer) =>
@@ -335,7 +349,10 @@ export function createRegionalLayers({
         }
         layer.target =
           Math.round(Math.max(0, Math.min(19, level + layer.config.offset)) * 10) / 10;
-        if (!layer.active && layer.config.international &&
+        if (!layer.active && (layer.config.stateId ||
+          (focus !== null && !focusedLayerEligible(layer.config, focus)))) {
+          if (layer.worker || layer.original || layer.phase === "error") release(layer, true);
+        } else if (!layer.active && layer.config.international &&
           (!layer.worker || layer.busy || layer.phase === "loading"))
           release(layer, true);
         else if (!layer.active && layer.phase === "error") release(layer, true);
