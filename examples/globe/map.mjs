@@ -3,6 +3,12 @@ import { filterVisibleFeatures, orthographicViewCone, renderLineCone } from "./c
 import { createSphericalLineClipper } from "../../dist/index.js";
 import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
+import { countryCode } from "./geographic-focus.mjs";
+
+// Signed alpha for a gentle light/dark overlay, with a static reduced-motion cue.
+export function subdivisionPulseAlpha(time, reducedMotion = false) {
+  return reducedMotion ? 0.045 : 0.04 * Math.sin((time * 2 * Math.PI) / 2000);
+}
 import {
   cellBoundary,
   createCellIndex,
@@ -150,6 +156,35 @@ export function createGlobeRenderer(
       ctx.beginPath();
       path(target);
       ctx.fill();
+      const parents = state.loadingParents ?? [];
+      const alpha = state.loadingPulseAlpha ?? 0;
+      if (parents.length && alpha !== 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.abs(alpha);
+        ctx.fillStyle = alpha > 0 ? "#ffffff" : "#000000";
+        const countries = new Set(parents.filter((p) => !p.stateId).map((p) => p.country));
+        for (const feature of target.features) {
+          const code = countryCode(feature);
+          if (countries.has(code)) {
+            drawShape(feature, true, false);
+            continue;
+          }
+          if (code !== "USA") continue;
+          const states = parents.filter((p) => p.country === code && p.stateId);
+          if (!states.length) continue;
+          // Keep the state highlight inside the currently rendered land polygon.
+          ctx.save();
+          ctx.beginPath();
+          path(feature);
+          ctx.clip();
+          for (const parent of states) {
+            const polygon = state.loadingStateFeatures?.get(parent.stateId);
+            if (polygon) drawShape(polygon, true, false);
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      }
       let mesh = meshCache.get(target);
       if (!mesh) {
         mesh = meshGeometry(target);
