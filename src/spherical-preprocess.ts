@@ -1,3 +1,4 @@
+import { runSync, type Work } from "./cooperative.js";
 import { buildBlgTree, type BlgTree } from "./blg.js";
 import {
   validGreatCirclePath,
@@ -22,15 +23,23 @@ interface ValidationGroup {
  * This uses the existing per-polygon/line reference validator, not a global
  * intersection arrangement for unrelated boundaries.
  */
+interface PreparedArcTrees {
+  trees: BlgTree[];
+  activationLevels: number[];
+  retainedVertices: number;
+}
 export function buildTopologySafeArcTrees(
   topology: Topology,
   nominalActivation: readonly number[],
   signatures: readonly SphericalPolygonSignature[][],
-): {
-  trees: BlgTree[];
-  activationLevels: number[];
-  retainedVertices: number;
-} {
+): PreparedArcTrees {
+  return runSync(buildTopologySafeArcTreeSteps(topology, nominalActivation, signatures));
+}
+export function* buildTopologySafeArcTreeSteps(
+  topology: Topology,
+  nominalActivation: readonly number[],
+  signatures: readonly SphericalPolygonSignature[][],
+): Work<PreparedArcTrees> {
   const { vertices, arcs, features } = topology;
   const positions = vertices.map(({ x, y }): Position => [x, y]);
   const anchors = new Uint8Array(vertices.length);
@@ -42,6 +51,7 @@ export function buildTopologySafeArcTrees(
   const groups: ValidationGroup[] = [];
   const owners = Array.from({ length: vertices.length }, (): number[] => []);
   for (let fi = 0; fi < features.length; fi++) {
+    if (fi % 32 === 0) yield { stage: "Validation groups", completed: fi, total: features.length };
     const feature = features[fi]!;
     const paths = feature.paths.map((path) => {
       const ids: number[] = [];
@@ -90,18 +100,20 @@ export function buildTopologySafeArcTrees(
       ? validSphericalPolygon(coordinates, signature)
       : coordinates.every(validGreatCirclePath);
   }
-  function remove(batch: number[], tick: number): void {
+  function* remove(batch: number[], tick: number): Work<void> {
     const affected = new Set<number>();
     for (const id of batch) {
       active[id] = 0;
       for (const owner of owners[id]!) affected.add(owner);
     }
     let valid = true;
-    for (const group of affected)
+    for (const group of affected) {
+      yield undefined;
       if (!validGroup(group)) {
         valid = false;
         break;
       }
+    }
     if (valid) {
       for (const id of batch) activationLevels[id] = tick / 10;
       return;
@@ -112,13 +124,15 @@ export function buildTopologySafeArcTrees(
       return;
     }
     const middle = Math.floor(batch.length / 2);
-    remove(batch.slice(0, middle), tick);
-    remove(batch.slice(middle), tick);
+    yield* remove(batch.slice(0, middle), tick);
+    yield* remove(batch.slice(middle), tick);
   }
 
   // Independent candidate components avoid revalidating unrelated countries
   // when a local batch needs bisection. Group owners are shared across arcs.
+  let completed = 0;
   for (const tick of [...batches.keys()].sort((a, b) => b - a)) {
+    yield { stage: "Validate simplification", completed: completed++, total: batches.size };
     const batch = batches.get(tick)!;
     const parent = new Map<number, number>(batch.map((id) => [id, id]));
     const firstByGroup = new Map<number, number>();
@@ -142,7 +156,7 @@ export function buildTopologySafeArcTrees(
       if (!components.has(key)) components.set(key, []);
       components.get(key)!.push(id);
     }
-    for (const component of components.values()) remove(component, tick);
+    for (const component of components.values()) yield* remove(component, tick);
   }
 
   // Encode the corrected threshold in the existing integer-level/fractional
@@ -151,11 +165,10 @@ export function buildTopologySafeArcTrees(
   const random = activationLevels.map((level) =>
     Number.isInteger(level) ? 0 : 1 - (level - Math.floor(level)),
   );
-  const trees = arcs.map((arc) =>
-    buildBlgTree(
-      arc.vertexIds.map((id) => levels[id]!),
-      arc.vertexIds.map((id) => random[id]!),
-    ),
-  );
+  const trees: BlgTree[] = [];
+  for (const arc of arcs) {
+    if (trees.length % 128 === 0) yield { stage: "Build BLG trees", completed: trees.length, total: arcs.length };
+    trees.push(buildBlgTree(arc.vertexIds.map((id) => levels[id]!), arc.vertexIds.map((id) => random[id]!)));
+  }
   return { trees, activationLevels, retainedVertices };
 }

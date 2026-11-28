@@ -1,3 +1,4 @@
+import { runSync, type Work } from "./cooperative.js";
 import {
   assertPosition,
   boundsOf,
@@ -44,6 +45,9 @@ export function buildTopologyWithPolicy(
   input: FeatureCollection,
   policy: TopologyPolicy,
 ): Topology {
+  return runSync(buildTopologySteps(input, policy));
+}
+export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPolicy): Work<Topology> {
   if (
     !input ||
     input.type !== "FeatureCollection" ||
@@ -69,6 +73,7 @@ export function buildTopologyWithPolicy(
     return id;
   }
   for (let f = 0; f < input.features.length; f++) {
+    if (f % 32 === 0) yield { stage: "Topology features", completed: f, total: input.features.length };
     const feature = input.features[f]!;
     if (
       !feature ||
@@ -209,6 +214,7 @@ export function buildTopologyWithPolicy(
           vertices[path.ids[i]!]!.critical = true;
       }
       for (let i = 0; i < limit; i++) {
+        if (i % 512 === 0) yield undefined;
         const a = path.ids[i]!,
           b = path.ids[(i + 1) % n]!;
         if (a === b) continue;
@@ -223,7 +229,9 @@ export function buildTopologyWithPolicy(
       pathNumber++;
     }
   const incident = new Map<number, Set<string>>();
+  let edgeCount = 0;
   for (const [edge, owners] of edgeOwners) {
+    if (edgeCount++ % 512 === 0) yield undefined;
     const signature = [...owners].sort((a, b) => a - b).join(",");
     const [a, b] = edge.split(":").map(Number);
     for (const id of [a!, b!]) {
@@ -232,6 +240,7 @@ export function buildTopologyWithPolicy(
     }
   }
   for (const v of vertices) {
+    if (v.id % 512 === 0) yield undefined;
     const shapeCount = featureIdsByVertex.get(v.id)?.size ?? 0;
     if (
       shapeCount >= 3 ||
@@ -280,6 +289,7 @@ export function buildTopologyWithPolicy(
         total = raw.closed ? n : n - 1;
       let current = [ids[0]!];
       for (let i = 1; i <= total; i++) {
+        if (i % 512 === 0) yield undefined;
         const next = ids[i % n]!;
         current.push(next);
         if (vertices[next]!.critical || i === total) {

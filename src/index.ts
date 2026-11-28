@@ -73,6 +73,7 @@ export type {
 export {
   SphericalQuadstreamDataset,
   buildSphericalQuadstream,
+  buildSphericalQuadstreamAsync,
   importSphericalTopoJSON,
 } from "./spherical-dataset.js";
 export type { SphericalQueryOptions } from "./spherical-dataset.js";
@@ -124,3 +125,5 @@ export type {
   SphericalLineStats,
   SphericalLineResult,
 } from "./spherical-line.js";
+
+export type { CooperativeOptions, WorkProgress } from "./cooperative.js";

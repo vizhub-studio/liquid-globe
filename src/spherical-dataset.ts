@@ -1,12 +1,13 @@
-import { buildTopologyWithPolicy } from "./topology.js";
+import { runSync, runCooperative, type Work, type CooperativeOptions } from "./cooperative.js";
+import { buildTopologyWithPolicy, buildTopologySteps } from "./topology.js";
 import { decodeTopoJSON } from "./adapters.js";
 import { reconstructFeature, type CollapsedRingPolicy } from "./reconstruct.js";
 import { stableBlgRandom } from "./blg.js";
-import { buildTopologySafeArcTrees } from "./spherical-preprocess.js";
+import { buildTopologySafeArcTreeSteps } from "./spherical-preprocess.js";
 import { signedArea } from "./geometry.js";
 import {
   canonicalLonLat,
-  buildSphericalPriorities,
+  buildSphericalPrioritiesSteps,
   projectSpherical,
   validGreatCirclePath,
   sphericalPolygonSignature,
@@ -202,6 +203,31 @@ export interface SphericalBuildOptions {
   /** Feature ID to source polygon index; only the selected exterior is visible at level zero. */
   alwaysVisiblePolygons?: ReadonlyMap<string, number>;
 }
+interface PreparedSpherical {
+  source: FeatureCollection;
+  signatures: SphericalPolygonSignature[][];
+  topology: Topology;
+  priorities: SphericalPriorities;
+  prepared: { trees: BlgTree[]; activationLevels: number[]; retainedVertices: number };
+}
+function* prepareSpherical(input: FeatureCollection, maxLevel: number): Work<PreparedSpherical> {
+  yield { stage: "Normalize geometry" };
+  const source = sourceGeometry(input);
+  const signatures: SphericalPolygonSignature[][] = [];
+  for (const f of source.features) {
+    if (signatures.length % 32 === 0) yield { stage: "Validate source", completed: signatures.length, total: source.features.length };
+    signatures.push(polygons(f.geometry).map((p) => sphericalPolygonSignature(p)));
+  }
+  yield { stage: "Construct topology" };
+  const topology = yield* buildTopologySteps(source, {
+    position: canonicalLonLat, ring: (r) => validSphericalPolygon([[...r]]), polygon: (r) => validSphericalPolygon(r), line: validGreatCirclePath,
+  });
+  yield { stage: "Preserve spherical validity" };
+  preserveSphericalValidity(topology, source, signatures);
+  const priorities = yield* buildSphericalPrioritiesSteps(topology.vertices, maxLevel);
+  const prepared = yield* buildTopologySafeArcTreeSteps(topology, topology.vertices.map((v) => activationLevel(priorities.levelByVertexId[v.id]!, v.critical ? 1 : stableBlgRandom(v.id))), signatures);
+  return { source, signatures, topology, priorities, prepared };
+}
 /** Geographic in-memory dataset. No planar viewport index or v1 partition serialization. */
 export class SphericalQuadstreamDataset {
   readonly coordinateMode = "spherical-d3" as const;
@@ -224,30 +250,16 @@ export class SphericalQuadstreamDataset {
   constructor(
     input: FeatureCollection,
     { maxLevel = 20, alwaysVisiblePolygons }: SphericalBuildOptions = {},
+    prepared?: PreparedSpherical,
   ) {
-    this.source = sourceGeometry(input);
-    this.signatures = this.source.features.map((f) =>
-      polygons(f.geometry).map((p) => sphericalPolygonSignature(p)),
-    );
-    this.topology = topology(this.source);
-    preserveSphericalValidity(this.topology, this.source, this.signatures);
-    this.priorities = buildSphericalPriorities(
-      this.topology.vertices,
-      maxLevel,
-    );
-    const prepared = buildTopologySafeArcTrees(
-      this.topology,
-      this.topology.vertices.map((v) =>
-        activationLevel(
-          this.priorities.levelByVertexId[v.id]!,
-          v.critical ? 1 : stableBlgRandom(v.id),
-        ),
-      ),
-      this.signatures,
-    );
-    this.arcTrees = prepared.trees;
-    this.activationLevels = prepared.activationLevels;
-    this.retainedVertices = prepared.retainedVertices;
+    const state = prepared ?? runSync(prepareSpherical(input, maxLevel));
+    this.source = state.source;
+    this.signatures = state.signatures;
+    this.topology = state.topology;
+    this.priorities = state.priorities;
+    this.arcTrees = state.prepared.trees;
+    this.activationLevels = state.prepared.activationLevels;
+    this.retainedVertices = state.prepared.retainedVertices;
     this.ringActivation = this.topology.features.map((f) => {
       const polygon = alwaysVisiblePolygons?.get(f.id);
       const exterior =
@@ -429,4 +441,11 @@ export function buildSphericalQuadstream(
   options?: SphericalBuildOptions,
 ): SphericalQuadstreamDataset {
   return new SphericalQuadstreamDataset(input, options);
+}
+
+/** Cooperative construction with the same deterministic preparation algorithm. */
+export async function buildSphericalQuadstreamAsync(input: FeatureCollection, options: SphericalBuildOptions & CooperativeOptions = {}): Promise<SphericalQuadstreamDataset> {
+  const prepared = await runCooperative(prepareSpherical(input, options.maxLevel ?? 20), options);
+  options.signal?.throwIfAborted();
+  return new SphericalQuadstreamDataset(input, options, prepared);
 }
