@@ -114,3 +114,6 @@ export type {
   SphericalViewClipperOptions,
   CachedSphericalClipResult,
 } from "./spherical-view-clipper.js";
+
+export { createSphericalLineClipper, clipLineToCone, edgeIntersectsCone } from "./spherical-line.js";
+export type { SphericalLineStats, SphericalLineResult } from "./spherical-line.js";

@@ -108,11 +108,11 @@ export async function loadRegionalCatalog(fetcher = globalThis.fetch) {
   return catalog.records;
 }
 
-export function layerActive(config, state, active) {
+export function layerActive(config, state, active, cone = orthographicViewCone(state)) {
   if (!(state.initialScale > 0)) return false;
   return (
     state.scale / state.initialScale >= (active ? config.exit : config.enter) &&
-    config.caps.some((c) => isCapVisible(c, orthographicViewCone(state)))
+    config.caps.some((c) => isCapVisible(c, cone))
   );
 }
 
@@ -307,7 +307,7 @@ export function createRegionalLayers({
       const cone = orthographicViewCone(state);
       const candidates = layers.filter((layer) => {
         layer.active =
-          enabled && layerActive(layer.config, state, layer.active);
+          enabled && layerActive(layer.config, state, layer.active, cone);
         return layer.active && layer.config.international;
       });
       const distance = (layer) =>

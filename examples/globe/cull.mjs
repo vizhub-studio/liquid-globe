@@ -32,7 +32,9 @@ export function orthographicViewCone({
   width = 0,
   height = 0,
   translation,
+  viewCone,
 }) {
+  if (viewCone) return viewCone;
   const [vx, vy, vz] = lonLatToVec(-rotation[0], -rotation[1]);
   const tx = translation?.[0] ?? width / 2,
     ty = translation?.[1] ?? height / 2;

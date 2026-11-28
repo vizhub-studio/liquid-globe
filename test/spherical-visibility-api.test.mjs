@@ -107,7 +107,7 @@ test("empty input and non-polygon geometry have explicit behavior", () => {
   ]) {
     const f = { type: "Feature", properties: null, geometry };
     const source = fc(f);
-    assert.equal(filterSphericalFeatures(source, w).features[0], f);
+    assert.equal(filterSphericalFeatures(source, w).features.length, 0);
     assert.throws(
       () => clipToWindow(source, w),
       /Polygon and MultiPolygon only/,

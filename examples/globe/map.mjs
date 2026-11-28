@@ -1,5 +1,6 @@
 // Adapted from VizHub rPa9vFJ0kEvpjaJn-280C (MIT). Geometry only.
 import { filterVisibleFeatures, orthographicViewCone } from "./cull.mjs";
+import { createSphericalLineClipper } from "../../dist/index.js";
 import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
 import {
@@ -64,6 +65,7 @@ export function createGlobeRenderer(
   const quadtreeBatches = createFrameBatches();
   const clipper = clip ? createViewClipper() : null;
   const meshCache = new WeakMap();
+  const lineClipper = createSphericalLineClipper();
   let oceanKey;
   let ocean;
   function drawShape(g, fill, stroke) {
@@ -85,6 +87,23 @@ export function createGlobeRenderer(
       interacting,
       dpr = 1,
     } = state;
+    const cone = orthographicViewCone(state);
+    const lineStats = {};
+    function visibleLines(geometry, category) {
+      if (!cull && !clip) return geometry;
+      const started = performance.now();
+      const { geometry: visible, stats } = lineClipper(geometry, cone);
+      const totals = (lineStats[category] ??= { sourceVertices: 0, submittedVertices: 0,
+        sourceSegments: 0, rejectedSegments: 0, clippedSegments: 0,
+        rejectedLines: 0, visitedNodes: 0, cacheHits: 0, queries: 0, ms: 0 });
+      for (const key of ["sourceVertices", "submittedVertices", "sourceSegments",
+        "rejectedSegments", "clippedSegments", "rejectedLines", "visitedNodes"])
+        totals[key] += stats[key];
+      totals.cacheHits += Number(stats.cacheHit);
+      totals.queries++;
+      totals.ms += performance.now() - started;
+      return visible.coordinates.length ? visible : null;
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     projection.rotate(rotation).scale(scale).translate(translation);
@@ -111,7 +130,8 @@ export function createGlobeRenderer(
     ctx.strokeStyle = "#5c5c96";
     ctx.globalAlpha = 0.4;
     ctx.lineWidth = 0.5;
-    drawShape(graticule, false, true);
+    const visibleGraticule = visibleLines(graticule, "graticule");
+    if (visibleGraticule) drawShape(visibleGraticule, false, true);
     ctx.fillStyle = "#2b2856";
     ctx.strokeStyle = "#8f86d9";
     ctx.globalAlpha = 0.9;
@@ -135,17 +155,20 @@ export function createGlobeRenderer(
         meshCache.set(target, mesh);
       }
       ctx.beginPath();
-      path(mesh);
-      ctx.stroke();
+      const visibleMesh = clipper ? mesh : visibleLines(mesh, "worldMesh");
+      if (visibleMesh) {
+        path(visibleMesh);
+        ctx.stroke();
+      }
     }
     for (const { geometry, color, width } of overlays) {
       ctx.globalAlpha = 0.9;
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
-      drawShape(geometry, false, true);
+      const visible = visibleLines(geometry, "regional");
+      if (visible) drawShape(visible, false, true);
     }
     if (state.showQuadtree && !interacting) {
-      const cone = orthographicViewCone(state);
       const trees = [
         { cells: quadtree, level: state.quadtreeLevel ?? Infinity, color: "yellow" },
         ...overlays.map((overlay) => ({
@@ -205,7 +228,8 @@ export function createGlobeRenderer(
             }
             traversal.step((cell) => {
               const before = performance.now();
-              const boundary = cellBoundary(cell, cone);
+              const edges = cellBoundary(cell, cone);
+              const boundary = edges && visibleLines(edges, "quadtree");
               metrics.geometryMs += performance.now() - before;
               if (!boundary) return false;
               if (!drawing) {
@@ -234,7 +258,7 @@ export function createGlobeRenderer(
     }
     ctx.restore();
     // `visible` is exactly what was handed to d3 for the land layer.
-    return { visible: target, stats };
+    return { visible: target, stats, lineStats };
   }
   render.cancelQuadtree = quadtreeBatches.cancel;
   render.quadtreeStats = () => quadtreeStats;

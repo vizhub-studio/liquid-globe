@@ -1,3 +1,4 @@
+import { orthographicViewCone } from "./cull.mjs";
 import {
   createGlobeInteraction,
   attachGlobeInteraction,
@@ -125,7 +126,7 @@ if (new URLSearchParams(location.search).get("international") !== "0") {
       console.warn("International boundaries unavailable", error),
     );
 }
-let drawStats = null;
+let drawStats = null, lineStats = {};
 let requests = 0,
   frameMs = 0,
   atlasBytes = 0;
@@ -187,6 +188,7 @@ function diagnostics() {
           drawStats.rings.dropped +
           ")"
         : "—"),
+    "Line visibility: " + JSON.stringify(lineStats),
     "Ring stream (last clip build): " +
       (drawStats?.stream
         ? drawStats.stream.classified +
@@ -255,6 +257,7 @@ function diagnostics() {
     sourceVertices: String(frame?.sourceVertices ?? ""),
     mode: $("mode").value,
     quadtreeStats: JSON.stringify(qt ?? null),
+    lineStats: JSON.stringify(lineStats),
     regionalLayers: JSON.stringify(regional.status()),
     geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
   });
@@ -338,7 +341,8 @@ function render() {
           ? frame?.geojson
           : null;
     const minimapGeojson = minimapFrame?.geojson ?? null;
-    const overlays = regional.update(state, {
+    const viewState = { ...state, viewCone: orthographicViewCone(state) };
+    const overlays = regional.update(viewState, {
       enabled:
         ready &&
         Boolean(activeGeojson) &&
@@ -349,7 +353,7 @@ function render() {
     });
     const drawn = draw(
       {
-        ...state,
+        ...viewState,
         // Cheap path (no glow) while the camera is moving or being driven.
         interacting: state.interacting || moving,
         showQuadtree: $("show-quadtree").checked,
@@ -364,9 +368,10 @@ function render() {
       overlays,
     );
     drawStats = drawn.stats;
+    lineStats = drawn.lineStats;
     drawMinimap?.(
       {
-        ...state,
+        ...viewState,
         miniSize: 160,
       },
       minimapGeojson,
