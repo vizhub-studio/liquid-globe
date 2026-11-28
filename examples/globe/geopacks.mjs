@@ -13,14 +13,20 @@ export const GEO_PACKS_INVENTORY =
   "/flat";
 export const GEO_PACKS_CREDITS = GEO_PACKS_BASE + "CREDITS.md";
 
-export function geoPacksConfigs(inventory, world, topojson) {
-  if (!Array.isArray(inventory?.files) || world?.type !== "Topology")
-    throw new Error("Invalid Geo Packs inventory or world topology");
-  const available = new Set(
+export function geoPacksAvailableCountries(inventory) {
+  if (!Array.isArray(inventory?.files))
+    throw new Error("Invalid Geo Packs inventory");
+  return new Set(
     inventory.files
       .map((file) => /^\/data\/countries\/([A-Z]{3})\.adm1\.topo\.json$/.exec(file.name)?.[1])
       .filter(Boolean),
   );
+}
+
+export function geoPacksConfigs(inventory, world, topojson) {
+  if (world?.type !== "Topology")
+    throw new Error("Invalid Geo Packs world topology");
+  const available = geoPacksAvailableCountries(inventory);
   const objects = Object.values(world.objects ?? {}).filter(
     (object) => object.type === "GeometryCollection",
   );
@@ -58,7 +64,7 @@ export function geoPacksConfigs(inventory, world, topojson) {
   return configs;
 }
 
-export async function loadGeoPacksConfigs(topojson, fetcher = globalThis.fetch) {
+export async function loadGeoPacksConfigs(topojson, fetcher = globalThis.fetch, onCoverage = () => {}) {
   async function json(url) {
     const response = await fetcher(url);
     if (!response.ok) throw new Error("Geo Packs HTTP " + response.status + ": " + url);
@@ -68,7 +74,9 @@ export async function loadGeoPacksConfigs(topojson, fetcher = globalThis.fetch) 
     json(GEO_PACKS_INVENTORY),
     json(GEO_PACKS_BASE + "world.topo.json"),
   ]);
-  return geoPacksConfigs(inventory, world, topojson);
+  const configs = geoPacksConfigs(inventory, world, topojson);
+  onCoverage(geoPacksAvailableCountries(inventory));
+  return configs;
 }
 
 // Do not guess the object key of a remote topology.
