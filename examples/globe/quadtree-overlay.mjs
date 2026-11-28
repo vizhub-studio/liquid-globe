@@ -1,3 +1,6 @@
+import { edgeIntersectsCone, isCapVisible } from "../../dist/index.js";
+export { edgeIntersectsCone };
+
 // Cube-face cells are radial projections of planar squares. A spherical cap
 // smaller than a hemisphere that contains the four corners contains the
 // entire square (and every descendant), including its great-circle edges.
@@ -41,33 +44,6 @@ export function cellCap(cell) {
     }
   }
   return { cx, cy, cz, radiusRad: radiusRad + 1e-9 };
-}
-
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-
-// Maximum dot product along a minor great-circle arc, not just endpoints:
-// an edge with both endpoints outside can still cross the viewing circle.
-export function edgeIntersectsCone(a, b, cone) {
-  const view = [cone.vx, cone.vy, cone.vz];
-  const threshold = Math.cos(cone.viewRadius) - 1e-12;
-  if (Math.max(dot(a, view), dot(b, view)) >= threshold) return true;
-  const normal = cross(a, b);
-  const length = Math.hypot(...normal);
-  // Fail open for a numerically ambiguous arc.
-  if (length < 1e-12) return true;
-  const unit = normal.map((x) => x / length);
-  const tangentA = cross(unit, a);
-  const tangentB = cross(unit, b);
-  return (
-    dot(view, tangentA) >= -1e-12 &&
-    dot(view, tangentB) <= 1e-12 &&
-    Math.hypot(dot(view, a), dot(view, tangentA)) >= threshold
-  );
 }
 
 export function cellBoundary(cell, cone) {
@@ -153,11 +129,7 @@ export function createCellTraversal(index, cone, level, stats) {
       if (node.level > level) return;
       stats.visited++;
       const cap = (node.cap ??= cellCap(node));
-      const dot = cap.cx * cone.vx + cap.cy * cone.vy + cap.cz * cone.vz;
-      if (
-        cap.radiusRad + cone.viewRadius < Math.PI &&
-        dot + 1e-12 < Math.cos(cap.radiusRad + cone.viewRadius)
-      ) {
+      if (!isCapVisible(cap, { ...cone, viewRadius: cone.viewRadius + 1e-12 })) {
         stats.pruned++;
         return;
       }
