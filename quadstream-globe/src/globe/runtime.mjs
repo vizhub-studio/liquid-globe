@@ -799,12 +799,12 @@ export function mountGlobe(root) {
   listen($("smooth"), "change", applyNav);
   listen($("show-quadtree"), "change", schedule);
   function syncSubdivisionControls() {
+    $("adm2-threshold").min = String(thresholds.adm1);
     for (const key of ["adm1", "adm2"]) {
       const id = key + "-threshold";
       $(id).value = String(thresholds[key]);
       $(id + "-value").textContent = thresholds[key] + "×";
     }
-    $("adm2-threshold").min = String(thresholds.adm1);
   }
   syncSubdivisionControls();
   for (const key of ["adm1", "adm2"]) {
