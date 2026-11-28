@@ -192,3 +192,45 @@ test("parent highlight affects only the matching country and has a reduced-motio
   assert.equal(subdivisionPulseAlpha(0, true), 0.045);
   assert.equal(subdivisionPulseAlpha(500, true), 0.045);
 });
+
+test("country availability tint is batched and precedes the focus cue", () => {
+  const ctx = makeMockCtx();
+  const fills = [];
+  const stack = [];
+  ctx.save = () => stack.push([ctx.globalAlpha, ctx.fillStyle, ctx.strokeStyle, ctx.lineWidth]);
+  ctx.restore = () => {
+    [ctx.globalAlpha, ctx.fillStyle, ctx.strokeStyle, ctx.lineWidth] = stack.pop();
+  };
+  ctx.fill = () => fills.push([ctx.fillStyle, ctx.globalAlpha]);
+  const render = createGlobeRenderer(d3, ctx);
+  const feature = (id, x) => ({
+    type: "Feature", id, properties: {},
+    geometry: { type: "Polygon", coordinates: [[[x, -5], [x, 5], [x + 5, 5], [x + 5, -5], [x, -5]]] },
+  });
+  const fc = { type: "FeatureCollection", features: [
+    feature("124", -15), feature("840", -5), feature("250", 5),
+  ] };
+  const view = { width: 800, height: 600, rotation: [0, 0, 0],
+    scale: 250, translation: [400, 300] };
+  const subdivisionCountries = new Set(["CAN", "USA"]);
+  const overlayFills = (state) => {
+    fills.length = 0;
+    render({ ...view, ...state }, fc);
+    return fills.filter(([color]) => color === "#ffffff" || color === "#000000");
+  };
+  assert.deepEqual(overlayFills({}), []);
+  assert.deepEqual(overlayFills({ subdivisionCountries: new Set(["JPN"]) }), []);
+  assert.deepEqual(overlayFills({ subdivisionCountries }), [["#ffffff", 0.05]]);
+  assert.deepEqual(overlayFills({ subdivisionCountries, loadingParents: [{ country: "CAN" }], loadingPulseAlpha: 0.03 }),
+    [["#ffffff", 0.05], ["#ffffff", 0.03]]);
+  assert.deepEqual(overlayFills({ subdivisionCountries, loadingParents: [{ country: "CAN" }], loadingPulseAlpha: -0.03 }),
+    [["#ffffff", 0.05], ["#000000", 0.03]]);
+  assert.deepEqual(overlayFills({ subdivisionCountries, unavailableSubdivision: { country: "FRA", alpha: 0.03, pending: true } }),
+    [["#ffffff", 0.05], ["#ffffff", 0.03]]);
+  assert.deepEqual(overlayFills({ subdivisionCountries, unavailableSubdivision: { country: "FRA", alpha: -0.08, pending: false } }),
+    [["#ffffff", 0.05], ["#000000", 0.08]]);
+  assert.deepEqual(overlayFills({ subdivisionCountries, unavailableSubdivision: { country: "JPN", alpha: -0.08, pending: false } }),
+    [["#ffffff", 0.05]]);
+  assert.deepEqual(overlayFills({ subdivisionCountries }), [["#ffffff", 0.05]]);
+  assert.equal(stack.length, 0);
+});
