@@ -13,7 +13,7 @@ import {
   levelForZoom,
   createLatestGeometry,
 } from "../../../examples/globe/lod.mjs";
-import { createGlobeRenderer } from "../../../examples/globe/map.mjs";
+import { createGlobeRenderer, subdivisionPulseAlpha } from "../../../examples/globe/map.mjs";
 import { createMinimapRenderer } from "../../../examples/globe/minimap.mjs";
 import { GlobeWorkerClient } from "../../../examples/globe/client.mjs";
 import { fixture } from "../../../examples/globe/fixture.mjs";
@@ -152,6 +152,7 @@ export function mountGlobe(root) {
   }
   if (params.has("focused")) focusControl.checked = params.get("focused") !== "0";
   let focus = null, stateIndexRequested = false;
+  const loadingStateFeatures = new Map();
   function resolveFocus(view, enabled) {
     if (!focusControl.checked) return null;
     if (!enabled) return {};
@@ -160,7 +161,10 @@ export function mountGlobe(root) {
       stateIndexRequested = true;
       geometryCache.load(geometryAsset("us/states-10m.json")).then(({ data }) => {
         if (disposed) return;
-        focusResolver.setStates(topojson.feature(data, data.objects.states).features);
+        const features = topojson.feature(data, data.objects.states).features;
+        focusResolver.setStates(features);
+        for (const feature of features)
+          loadingStateFeatures.set(String(feature.id).padStart(2, "0"), feature);
         schedule();
       }).catch((error) => {
         if (!disposed) console.warn("State focus unavailable", error);
@@ -408,18 +412,30 @@ export function mountGlobe(root) {
     }
     syncState();
   }
-  function schedule() {
-    draw.cancelQuadtree();
+  let sceneDirty = true, lastPulseDraw = -Infinity;
+  let loadingParents = [], overlays = [];
+  function schedule(dirty = true) {
+    if (dirty) {
+      sceneDirty = true;
+      draw.cancelQuadtree();
+    }
     if (raf || disposed) return;
-    raf = requestAnimationFrame(() => {
+    raf = requestAnimationFrame((time) => {
       raf = 0;
+      const wasMoving = moving;
       advanceCamera();
+      const refresh = sceneDirty || wasMoving || moving;
       drawSkipped = moving && frameMs > MOTION_DRAW_BUDGET_MS && !drawSkipped;
-      if (!drawSkipped) render();
-      if (moving) schedule();
+      if (!drawSkipped && (refresh || time - lastPulseDraw >= 50)) {
+        sceneDirty = false;
+        lastPulseDraw = time;
+        render(refresh, time);
+      }
+      if (moving || sceneDirty || (!reducedMotion && loadingParents.length))
+        schedule(false);
     });
   }
-  function render() {
+  function render(refresh, time) {
     {
       const start = performance.now();
       const activeGeojson =
@@ -430,17 +446,23 @@ export function mountGlobe(root) {
             : null;
       const minimapGeojson = minimapFrame?.geojson ?? null;
       const viewState = { ...state, viewCone: orthographicViewCone(state) };
-      const regionalEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
-      focus = resolveFocus(viewState, regionalEnabled);
-      const overlays = regional.update(viewState, {
-        enabled: regionalEnabled,
-        focus,
-        original: $("mode").value === "original",
-        level: targetLevelForView(),
-      });
+      if (refresh) {
+        const regionalEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
+        focus = resolveFocus(viewState, regionalEnabled);
+        overlays = regional.update(viewState, {
+          enabled: regionalEnabled,
+          focus,
+          original: $("mode").value === "original",
+          level: targetLevelForView(),
+        });
+        loadingParents = regional.loadingParents();
+      }
       const drawn = draw(
         {
           ...viewState,
+          loadingParents,
+          loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
+          loadingStateFeatures,
           // Cheap path (no glow) while the camera is moving or being driven.
           interacting: state.interacting || moving,
           showQuadtree: $("show-quadtree").checked,
@@ -456,7 +478,7 @@ export function mountGlobe(root) {
       );
       drawStats = drawn.stats;
       lineStats = drawn.lineStats;
-      drawMinimap?.(
+      if (refresh) drawMinimap?.(
         {
           ...viewState,
           miniSize: 160,
@@ -465,7 +487,7 @@ export function mountGlobe(root) {
         drawn.visible,
       );
       frameMs = performance.now() - start;
-      diagnostics();
+      if (refresh) diagnostics();
     }
   }
   function targetLevelForView() {
