@@ -8,6 +8,8 @@ Live demo: https://vizhub-studio.github.io/quadstream/
 
 <img width="1379" height="834" alt="image" src="https://github.com/user-attachments/assets/b9da65c2-5784-47b6-9a16-7970ac599e0e" />
 
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/77f3d99f-8b26-4178-9788-157b9f55bddb" />
+
 Quadstream prepares geographic shapes at multiple levels of detail while
 sharing exactly matching boundaries. Build once, query a simpler representation
 for a map or globe, or serialize planar geometry into independently loadable
