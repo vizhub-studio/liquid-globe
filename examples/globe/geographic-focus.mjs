@@ -29,6 +29,24 @@ function containing(features, previous, point, state, geoContains) {
   return features.find((feature) => geoContains(feature, point));
 }
 
+export const DEFAULT_SUBDIVISION_THRESHOLDS = Object.freeze({ adm1: 3, adm2: 6 });
+
+// Shared by the focus resolver and layer scheduler. Round to avoid floating
+// point drift at the inclusive hysteresis boundary.
+export function subdivisionExitThreshold(enter) {
+  return Math.round(enter * 90) / 100;
+}
+
+export function normalizeSubdivisionThresholds(value = {}) {
+  const clamp = (n, fallback, max) =>
+    typeof n === "number" && Number.isFinite(n)
+      ? Math.round(Math.min(max, Math.max(1, n)) * 10) / 10
+      : fallback;
+  const adm1 = clamp(value?.adm1, 3, 20);
+  const adm2 = Math.max(adm1, clamp(value?.adm2, 6, 40));
+  return { adm1, adm2 };
+}
+
 export function createGeographicFocus(geoContains) {
   let countries = [], states = [], country, stateFeature;
   let countryActive = false, stateActive = false;
@@ -43,9 +61,9 @@ export function createGeographicFocus(geoContains) {
       stateFeature = undefined;
       stateActive = false;
     },
-    resolve(view) {
+    resolve(view, thresholds = DEFAULT_SUBDIVISION_THRESHOLDS) {
       const zoom = view.scale / view.initialScale;
-      countryActive = zoom >= (countryActive ? 2.7 : 3);
+      countryActive = zoom >= (countryActive ? subdivisionExitThreshold(thresholds.adm1) : thresholds.adm1);
       if (!countryActive) {
         country = stateFeature = undefined;
         stateActive = false;
@@ -59,7 +77,7 @@ export function createGeographicFocus(geoContains) {
       }
       country = nextCountry;
       const code = countryCode(country);
-      stateActive = code === "USA" && zoom >= (stateActive ? 5.4 : 6);
+      stateActive = code === "USA" && zoom >= (stateActive ? subdivisionExitThreshold(thresholds.adm2) : thresholds.adm2);
       stateFeature = stateActive
         ? containing(states, stateFeature, point, view, geoContains)
         : undefined;
