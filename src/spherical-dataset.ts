@@ -1,7 +1,7 @@
 import { runSync, runCooperative, type Work, type CooperativeOptions } from "./cooperative.js";
 import { buildTopologyWithPolicy, buildTopologySteps } from "./topology.js";
 import { decodeTopoJSON } from "./adapters.js";
-import { reconstructFeature, type CollapsedRingPolicy } from "./reconstruct.js";
+import { reconstructFeature, reconstructFeatureSteps, type CollapsedRingPolicy } from "./reconstruct.js";
 import { stableBlgRandom } from "./blg.js";
 import { buildTopologySafeArcTreeSteps } from "./spherical-preprocess.js";
 import { signedArea } from "./geometry.js";
@@ -357,13 +357,12 @@ export class SphericalQuadstreamDataset {
         );
       },
       run = (f: Topology["features"][number], i: number) =>
-        reconstructFeature(
+        reconstructFeatureSteps(
           f,
           this.topology.arcs,
           this.arcTrees,
           level,
           lookup,
-          false,
           false,
           drop
             ? { collapsed: "drop", hiddenPaths: vis!.hidden[i] }
@@ -373,7 +372,7 @@ export class SphericalQuadstreamDataset {
   }
   query(options: SphericalQueryOptions = {}): QueryResult {
     const s = this.session(options);
-    const results = this.topology.features.map(s.run);
+    const results = this.topology.features.map((f, i) => runSync(s.run(f, i)));
     const valid = results.every((r, i) => s.check(i, r));
     return this.formatResult(s, results, valid);
   }
@@ -413,27 +412,31 @@ export class SphericalQuadstreamDataset {
     options: SphericalInterruptOptions = {},
   ): Promise<QueryResult | null> {
     const { shouldAbort, yieldTurn, sliceMs = 8 } = options;
-    const s = this.session(options);
-    if (shouldAbort?.()) return null;
-    const results: Run[] = [];
-    const ok: boolean[] = [];
-    let sliceStart = performance.now();
-    const tick = async () => {
-      if (yieldTurn && performance.now() - sliceStart >= sliceMs) {
-        await yieldTurn();
-        if (shouldAbort?.()) return false;
-        sliceStart = performance.now();
+    const s = this.session(options), features = this.topology.features;
+    function* steps(): Work<QueryResult | null> {
+      const results: Run[] = [];
+      let valid = true;
+      for (let i = 0; i < features.length; i++) {
+        if (shouldAbort?.()) return null;
+        const work = s.run(features[i]!, i);
+        let step = work.next();
+        try {
+          while (!step.done) {
+            if (shouldAbort?.()) return null;
+            yield step.value;
+            step = work.next();
+          }
+          results.push(step.value);
+          if (!s.check(i, step.value)) valid = false;
+        } finally {
+          work.return(undefined as never);
+        }
       }
-      return true;
-    };
-    for (let i = 0; i < this.topology.features.length; i++) {
-      const r = s.run(this.topology.features[i]!, i);
-      results.push(r);
-      ok.push(s.check(i, r));
-      if (!(await tick())) return null;
+      if (shouldAbort?.()) return null;
+      return finish(results, valid);
     }
-    if (shouldAbort?.()) return null;
-    return this.formatResult(s, results, ok.every(Boolean));
+    const finish = (results: Run[], valid: boolean) => this.formatResult(s, results, valid);
+    return runCooperative(steps(), { yieldTurn, sliceMs });
   }
 }
 export function buildSphericalQuadstream(

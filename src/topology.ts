@@ -28,7 +28,10 @@ interface PendingFeature {
 }
 /** Exact coordinate topology: no implicit snapping, deduping almost-equal points, or antimeridian wrapping. */
 export function buildTopology(input: FeatureCollection): Topology {
-  return buildTopologyWithPolicy(input, {
+  return runSync(buildPlanarTopologySteps(input));
+}
+export function* buildPlanarTopologySteps(input: FeatureCollection): Work<Topology> {
+  return yield* buildTopologySteps(input, {
     position: assertPosition,
     ring: simpleClosedRing,
     polygon: validPolygon,
@@ -95,9 +98,13 @@ export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPo
       throw new Error(`Unsupported geometry: ${type}`);
     const paths: RawPath[] = [],
       groups: number[][] = [];
-    function append(coords: Position[], closed: boolean): void {
+    function* append(coords: Position[], closed: boolean): Work<void> {
       if (!Array.isArray(coords)) throw new Error("Invalid coordinate path");
-      const pts = coords.map(policy.position);
+      const pts: Position[] = [];
+      for (let i = 0; i < coords.length; i++) {
+        if (i % 512 === 0) yield undefined;
+        pts.push(policy.position(coords[i]));
+      }
       if (closed) {
         if (
           pts.length >= 2 &&
@@ -120,8 +127,11 @@ export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPo
         throw new Error(
           `Line requires >=2 distinct coordinates in feature ${featureId}`,
         );
-      const ids = pts.map(vertexId);
-      for (const id of ids) {
+      const ids: number[] = [];
+      for (let i = 0; i < pts.length; i++) {
+        if (i % 512 === 0) yield undefined;
+        const id = vertexId(pts[i]!);
+        ids.push(id);
         if (!featureIdsByVertex.has(id)) featureIdsByVertex.set(id, new Set());
         featureIdsByVertex.get(id)!.add(featureId);
       }
@@ -131,7 +141,7 @@ export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPo
       const group: number[] = [];
       for (const ring of coordinates as Position[][]) {
         group.push(paths.length);
-        append(ring, true);
+        yield* append(ring, true);
       }
       if (
         !group.length ||
@@ -154,7 +164,7 @@ export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPo
         const group: number[] = [];
         for (const ring of polygon) {
           group.push(paths.length);
-          append(ring, true);
+          yield* append(ring, true);
         }
         groups.push(group);
         if (
@@ -172,12 +182,12 @@ export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPo
       }
       if (!groups.length) throw new Error(`Empty multipolygon: ${featureId}`);
     } else if (type === "LineString") {
-      append(coordinates as Position[], false);
+      yield* append(coordinates as Position[], false);
       groups.push([0]);
     } else {
       for (const line of coordinates as Position[][]) {
         const i = paths.length;
-        append(line, false);
+        yield* append(line, false);
         groups.push([i]);
       }
       if (!groups.length) throw new Error(`Empty multiline: ${featureId}`);

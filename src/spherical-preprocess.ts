@@ -1,5 +1,5 @@
 import { runSync, type Work } from "./cooperative.js";
-import { buildBlgTree, type BlgTree } from "./blg.js";
+import { buildBlgTreeSteps, type BlgTree } from "./blg.js";
 import {
   validGreatCirclePath,
   validSphericalPolygon,
@@ -168,7 +168,7 @@ export function* buildTopologySafeArcTreeSteps(
   const trees: BlgTree[] = [];
   for (const arc of arcs) {
     if (trees.length % 128 === 0) yield { stage: "Build BLG trees", completed: trees.length, total: arcs.length };
-    trees.push(buildBlgTree(arc.vertexIds.map((id) => levels[id]!), arc.vertexIds.map((id) => random[id]!)));
+    trees.push(yield* buildBlgTreeSteps(arc.vertexIds.map((id) => levels[id]!), arc.vertexIds.map((id) => random[id]!)));
   }
   return { trees, activationLevels, retainedVertices };
 }

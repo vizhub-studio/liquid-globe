@@ -1,7 +1,8 @@
+import { runSync, type Work } from "./cooperative.js";
 import { validPolygon } from "./geometry.js";
 import {
-  buildBlgTree,
-  selectBlgPositions,
+  buildBlgTreeSteps,
+  selectBlgPositionSteps,
   stableBlgRandom,
   type BlgTree,
 } from "./blg.js";
@@ -35,14 +36,20 @@ export function buildArcTrees(
   levels: readonly number[],
   critical: readonly boolean[] = [],
 ): BlgTree[] {
-  return arcs.map((arc) =>
-    buildBlgTree(
+  return runSync(buildArcTreeSteps(arcs, levels, critical));
+}
+export function* buildArcTreeSteps(arcs: readonly Arc[], levels: readonly number[], critical: readonly boolean[] = []): Work<BlgTree[]> {
+  const trees: BlgTree[] = [];
+  for (const arc of arcs) {
+    if (trees.length % 128 === 0) yield { stage: "Build BLG trees", completed: trees.length, total: arcs.length };
+    trees.push(yield* buildBlgTreeSteps(
       arc.vertexIds.map((id, i) =>
         i === 0 || i === arc.vertexIds.length - 1 ? 0 : levels[id]!,
       ),
       arc.vertexIds.map((id) => (critical[id] ? 1 : stableBlgRandom(id))),
-    ),
-  );
+    ));
+  }
+  return trees;
 }
 /** True when fewer than 3 distinct positions precede the closing vertex. */
 function distinctBelow3(coords: readonly Position[]): boolean {
@@ -73,6 +80,13 @@ export function reconstructFeature(
   planarValidity = true,
   options: ReconstructOptions = {},
 ): ReconstructionResult {
+  return runSync(reconstructFeatureSteps(f, arcs, trees, level, lookup, planarValidity, options));
+}
+export function* reconstructFeatureSteps(
+  f: TopologyFeature, arcs: readonly Arc[], trees: readonly BlgTree[],
+  level: number | ((arcId: number) => number), lookup: CoordinateLookup,
+  planarValidity = true, options: ReconstructOptions = {},
+): Work<ReconstructionResult> {
   let missing = false,
     selectedVertices = 0;
   const dropCollapsed = options.collapsed === "drop";
@@ -87,6 +101,7 @@ export function reconstructFeature(
       }
   const paths: Position[][] = [];
   for (let pathIndex = 0; pathIndex < f.paths.length; pathIndex++) {
+    if (pathIndex % 32 === 0) yield undefined;
     const path = f.paths[pathIndex]!;
     if (hidden.has(pathIndex) || hidden.has(shellOf[pathIndex] ?? -1)) {
       hidden.add(pathIndex);
@@ -99,12 +114,13 @@ export function reconstructFeature(
       const arcId = Math.abs(ref) - 1,
         arc = arcs[arcId]!,
         tree = trees[arcId]!;
-      const positions = selectBlgPositions(
+      const positions = yield* selectBlgPositionSteps(
         tree,
         typeof level === "number" ? level : level(arcId),
       );
       const last = positions.length - 1;
       for (let i = 0; i < positions.length; i++) {
+        if (i % 512 === 0) yield undefined;
         const id = arc.vertexIds[positions[ref < 0 ? last - i : i]!]!,
           xy = lookup(id);
         if (!xy) {
@@ -136,6 +152,7 @@ export function reconstructFeature(
       for (const ref of path.arcs) {
         const ids = arcs[Math.abs(ref) - 1]!.vertexIds;
         for (let k = 0; k < ids.length; k++) {
+          if (k % 512 === 0) yield undefined;
           const id = ids[ref < 0 ? ids.length - 1 - k : k]!;
           if (id === lastId) continue;
           lastId = id;
