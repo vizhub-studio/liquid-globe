@@ -150,7 +150,9 @@ describe("createGlobeRenderer", () => {
         }
         assert.equal(frames.size, 0);
         assert.ok(ctx.strokes.length > baseCount);
-        assert.ok(ctx.strokes.slice(baseCount).every((stroke) => stroke === expected));
+        assert.ok(
+          ctx.strokes.slice(baseCount).every((stroke) => stroke === expected),
+        );
         assert.equal(ctx.globalCompositeOperation, "source-over");
       }
     } finally {

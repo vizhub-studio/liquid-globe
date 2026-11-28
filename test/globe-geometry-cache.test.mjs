@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createGeometryCache, createWeightedCache, createRegionalFrameCache } from "../examples/globe/geometry-cache.mjs";
+import {
+  createGeometryCache,
+  createWeightedCache,
+  createRegionalFrameCache,
+} from "../examples/globe/geometry-cache.mjs";
 
 test("canonical URLs coalesce in-flight and completed geometry requests", async () => {
   let calls = 0;
@@ -31,7 +35,7 @@ test("failed fetch and malformed JSON remain retryable", async () => {
       return {
         ok: attempts !== 1,
         status: 503,
-        text: async () => attempts === 2 ? "invalid" : "{}",
+        text: async () => (attempts === 2 ? "invalid" : "{}"),
       };
     },
   });

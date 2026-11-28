@@ -185,13 +185,15 @@ test("bundled atlas objects and deduplicated regional meshes", async () => {
         ["Lake Ontario (Rochester)", -77.6, 43.25],
       ]) {
         const nearby = exterior.coordinates.flatMap((line) =>
-          line.slice(1).flatMap((point, i) =>
-            [point, line[i]].some(
-              ([x, y]) => Math.abs(x - lon) < 0.3 && Math.abs(y - lat) < 0.3,
-            )
-              ? [segmentKey(line[i], point)]
-              : [],
-          ),
+          line
+            .slice(1)
+            .flatMap((point, i) =>
+              [point, line[i]].some(
+                ([x, y]) => Math.abs(x - lon) < 0.3 && Math.abs(y - lat) < 0.3,
+              )
+                ? [segmentKey(line[i], point)]
+                : [],
+            ),
         );
         assert.ok(nearby.length > 0, name + " source shore is present");
         for (const key of nearby)
@@ -294,7 +296,11 @@ test("state exterior arcs and shared county arcs use distinct mesh policies", ()
   const [states, counties] = regionalConfig();
   const selected = (config) =>
     meshSegments(
-      internalBoundaryMesh(topology, { ...config, object: "regions" }, topojson),
+      internalBoundaryMesh(
+        topology,
+        { ...config, object: "regions" },
+        topojson,
+      ),
     );
   const key = (i) => segmentKey(...topology.arcs[i]);
   assert.deepEqual(

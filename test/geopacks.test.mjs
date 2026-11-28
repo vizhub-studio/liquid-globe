@@ -27,7 +27,14 @@ const feature = (iso3, x, y) => ({
   properties: { iso3 },
   geometry: {
     type: "Polygon",
-    coordinates: [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y]]],
+    coordinates: [
+      [
+        [x, y],
+        [x + 1, y],
+        [x + 1, y + 1],
+        [x, y],
+      ],
+    ],
   },
 });
 const topojson = {
@@ -44,56 +51,123 @@ const topojson = {
 
 test("CDN catalog admits only listed international ADM1 assets", () => {
   const configs = geoPacksConfigs(inventory, world, topojson);
-  assert.deepEqual(configs.map((c) => c.id), ["can-adm1", "bra-adm1"]);
+  assert.deepEqual(
+    configs.map((c) => c.id),
+    ["can-adm1", "bra-adm1"],
+  );
   const canada = configs[0];
   assert.equal(canada.url, GEO_PACKS_BASE + "countries/CAN.adm1.topo.json");
   assert.equal(canada.autoObject, true);
-  const view = { rotation: [100, -55, 0], initialScale: 100, scale: 300, width: 100, height: 100 };
+  const view = {
+    rotation: [100, -55, 0],
+    initialScale: 100,
+    scale: 300,
+    width: 100,
+    height: 100,
+  };
   assert.equal(layerActive(canada, view, false), true);
   assert.equal(layerActive(canada, { ...view, scale: 299 }, false), false);
-  assert.equal(layerActive(canada, { ...view, rotation: [-80, 55, 0] }, false), false);
+  assert.equal(
+    layerActive(canada, { ...view, rotation: [-80, 55, 0] }, false),
+    false,
+  );
 });
 
 test("CDN catalog fetches no country boundary files at startup", async () => {
   const calls = [];
   const configs = await loadGeoPacksConfigs(topojson, async (url) => {
     calls.push(url);
-    return { ok: true, json: async () => url === GEO_PACKS_INVENTORY ? inventory : world };
+    return {
+      ok: true,
+      json: async () => (url === GEO_PACKS_INVENTORY ? inventory : world),
+    };
   });
   assert.equal(configs.length, 2);
-  assert.deepEqual(calls, [GEO_PACKS_INVENTORY, GEO_PACKS_BASE + "world.topo.json"]);
-  await assert.rejects(loadGeoPacksConfigs(topojson, async () => ({ ok: false, status: 503 })), /HTTP 503/);
+  assert.deepEqual(calls, [
+    GEO_PACKS_INVENTORY,
+    GEO_PACKS_BASE + "world.topo.json",
+  ]);
+  await assert.rejects(
+    loadGeoPacksConfigs(topojson, async () => ({ ok: false, status: 503 })),
+    /HTTP 503/,
+  );
 });
 
 test("remote polygon collection must be unambiguous", () => {
-  const object = { type: "GeometryCollection", geometries: [{ type: "Polygon" }] };
-  assert.equal(geoPacksObject({ type: "Topology", objects: { regions: object } }), "regions");
-  assert.throws(() => geoPacksObject({ type: "Topology", objects: { a: object, b: object } }), /Expected one/);
+  const object = {
+    type: "GeometryCollection",
+    geometries: [{ type: "Polygon" }],
+  };
+  assert.equal(
+    geoPacksObject({ type: "Topology", objects: { regions: object } }),
+    "regions",
+  );
+  assert.throws(
+    () =>
+      geoPacksObject({ type: "Topology", objects: { a: object, b: object } }),
+    /Expected one/,
+  );
 });
 
 test("coverage retains raw ADM1 entries even when a country has no renderable envelope", () => {
-  const expanded = { files: [...inventory.files,
-    { name: "/data/countries/JPN.adm1.topo.json" },
-    { name: "/data/countries/FRA.adm2.topo.json" },
-    { name: "/data/countries/NOT-ISO.adm1.topo.json" },
-    { name: "/data/countries/CAN.adm1.topo.json" },
-  ] };
-  assert.deepEqual([...geoPacksAvailableCountries(expanded)].sort(), ["BRA", "CAN", "JPN", "USA"]);
-  assert.deepEqual(geoPacksConfigs(expanded, world, topojson).map((c) => c.country), ["CAN", "BRA"]);
-  assert.throws(() => geoPacksAvailableCountries({}), /Invalid Geo Packs inventory/);
+  const expanded = {
+    files: [
+      ...inventory.files,
+      { name: "/data/countries/JPN.adm1.topo.json" },
+      { name: "/data/countries/FRA.adm2.topo.json" },
+      { name: "/data/countries/NOT-ISO.adm1.topo.json" },
+      { name: "/data/countries/CAN.adm1.topo.json" },
+    ],
+  };
+  assert.deepEqual([...geoPacksAvailableCountries(expanded)].sort(), [
+    "BRA",
+    "CAN",
+    "JPN",
+    "USA",
+  ]);
+  assert.deepEqual(
+    geoPacksConfigs(expanded, world, topojson).map((c) => c.country),
+    ["CAN", "BRA"],
+  );
+  assert.throws(
+    () => geoPacksAvailableCountries({}),
+    /Invalid Geo Packs inventory/,
+  );
 });
 
 test("coverage callback uses existing requests and does not run on a failed catalog", async () => {
-  const calls = [], coverage = [];
-  await loadGeoPacksConfigs(topojson, async (url) => {
-    calls.push(url);
-    return { ok: true, json: async () => url === GEO_PACKS_INVENTORY ? inventory : world };
-  }, (codes) => coverage.push([...codes].sort()));
+  const calls = [],
+    coverage = [];
+  await loadGeoPacksConfigs(
+    topojson,
+    async (url) => {
+      calls.push(url);
+      return {
+        ok: true,
+        json: async () => (url === GEO_PACKS_INVENTORY ? inventory : world),
+      };
+    },
+    (codes) => coverage.push([...codes].sort()),
+  );
   assert.equal(calls.length, 2);
   assert.deepEqual(coverage, [["BRA", "CAN", "USA"]]);
-  await assert.rejects(loadGeoPacksConfigs(topojson, async () => ({ ok: false, status: 503 }),
-    () => assert.fail("failed catalog must not publish coverage")), /HTTP 503/);
-  await assert.rejects(loadGeoPacksConfigs(topojson, async (url) => ({
-    ok: true, json: async () => url === GEO_PACKS_INVENTORY ? {} : world,
-  }), () => assert.fail("invalid catalog must not publish coverage")), /Invalid Geo Packs/);
+  await assert.rejects(
+    loadGeoPacksConfigs(
+      topojson,
+      async () => ({ ok: false, status: 503 }),
+      () => assert.fail("failed catalog must not publish coverage"),
+    ),
+    /HTTP 503/,
+  );
+  await assert.rejects(
+    loadGeoPacksConfigs(
+      topojson,
+      async (url) => ({
+        ok: true,
+        json: async () => (url === GEO_PACKS_INVENTORY ? {} : world),
+      }),
+      () => assert.fail("invalid catalog must not publish coverage"),
+    ),
+    /Invalid Geo Packs/,
+  );
 });

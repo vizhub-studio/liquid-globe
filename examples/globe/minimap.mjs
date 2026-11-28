@@ -1,5 +1,9 @@
 import { createSphericalLineClipper } from "../../dist/index.js";
-import { filterVisibleFeatures, orthographicViewCone, renderLineCone } from "./cull.mjs";
+import {
+  filterVisibleFeatures,
+  orthographicViewCone,
+  renderLineCone,
+} from "./cull.mjs";
 
 export function projectedViewportRing(d3, state, samplesPerEdge = 20) {
   const { width, height, rotation, scale, translation } = state;
@@ -59,8 +63,13 @@ export function createMinimapRenderer(d3, ctx) {
   return (state, full, visible) => {
     const size = state.miniSize ?? 160,
       dpr = state.dpr ?? 1,
-      miniState = { rotation: state.rotation, width: size, height: size,
-        scale: size * 0.44, translation: [size / 2, size / 2] },
+      miniState = {
+        rotation: state.rotation,
+        width: size,
+        height: size,
+        scale: size * 0.44,
+        translation: [size / 2, size / 2],
+      },
       miniCone = renderLineCone(miniState),
       geojson = filterVisibleFeatures(full, miniState, capCache);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -59,7 +59,10 @@ export function createGeometryCache({
   const ready = createWeightedCache(maxBytes);
   const pending = new Map();
   const lifetime = new AbortController();
-  let hits = 0, joined = 0, downloads = 0, failures = 0;
+  let hits = 0,
+    joined = 0,
+    downloads = 0,
+    failures = 0;
   const counts = new Map();
   function load(url) {
     const key = new URL(url, baseUrl).href;
@@ -103,7 +106,10 @@ export function createGeometryCache({
     },
     stats: () => ({
       ...ready.stats(),
-      hits, joined, downloads, failures,
+      hits,
+      joined,
+      downloads,
+      failures,
       pending: pending.size,
       byUrl: Object.fromEntries(counts),
     }),

@@ -1,19 +1,41 @@
 import { isCapVisible, lonLatToVec, orthographicViewCone } from "./cull.mjs";
-import { focusedLayerEligible, subdivisionExitThreshold } from "./geographic-focus.mjs";
+import {
+  focusedLayerEligible,
+  subdivisionExitThreshold,
+} from "./geographic-focus.mjs";
 import { improvesLod } from "./lod.mjs";
-import { copyLines, lineTransfers, unpackLines, unpackCells } from "./regional-wire.mjs";
-import { createWeightedCache, estimateGeometryBytes, MiB } from "./geometry-cache.mjs";
+import {
+  copyLines,
+  lineTransfers,
+  unpackLines,
+  unpackCells,
+} from "./regional-wire.mjs";
+import {
+  createWeightedCache,
+  estimateGeometryBytes,
+  MiB,
+} from "./geometry-cache.mjs";
 
 // Stable by dataset identity; reserve pure yellow for the world tree.
 // Fixed bright hues with sRGB relative luminance near 0.78 (above the old cyan).
 const regionalQuadtreePalette = [
-  "#ffdddd", "#ffdfc7", "#ffe38d", "#95ff00",
-  "#82ff82", "#69ffb4", "#00fefe", "#c9e9ff",
-  "#dee4fe", "#ecdfff", "#ffd9ff", "#ffdbed",
+  "#ffdddd",
+  "#ffdfc7",
+  "#ffe38d",
+  "#95ff00",
+  "#82ff82",
+  "#69ffb4",
+  "#00fefe",
+  "#c9e9ff",
+  "#dee4fe",
+  "#ecdfff",
+  "#ffd9ff",
+  "#ffdbed",
 ];
 export function regionalQuadtreeColor(id) {
   let hash = 0;
-  for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  for (const char of id)
+    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
   return regionalQuadtreePalette[hash % regionalQuadtreePalette.length];
 }
 
@@ -120,13 +142,27 @@ export async function loadRegionalCatalog(fetcher = globalThis.fetch) {
   return catalog.records;
 }
 
-export function layerActive(config, state, active, cone = orthographicViewCone(state), thresholds) {
+export function layerActive(
+  config,
+  state,
+  active,
+  cone = orthographicViewCone(state),
+  thresholds,
+) {
   if (!(state.initialScale > 0)) return false;
   return (
-    state.scale / state.initialScale >= (thresholds && (config.adminLevel === 1 || config.adminLevel === 2)
-      ? (active ? subdivisionExitThreshold(config.adminLevel === 1 ? thresholds.adm1 : thresholds.adm2) : (config.adminLevel === 1 ? thresholds.adm1 : thresholds.adm2))
-      : (active ? config.exit : config.enter)) &&
-    config.caps.some((c) => isCapVisible(c, cone))
+    state.scale / state.initialScale >=
+      (thresholds && (config.adminLevel === 1 || config.adminLevel === 2)
+        ? active
+          ? subdivisionExitThreshold(
+              config.adminLevel === 1 ? thresholds.adm1 : thresholds.adm2,
+            )
+          : config.adminLevel === 1
+            ? thresholds.adm1
+            : thresholds.adm2
+        : active
+          ? config.exit
+          : config.enter) && config.caps.some((c) => isCapVisible(c, cone))
   );
 }
 
@@ -143,15 +179,25 @@ export function createRegionalLayers({
 }) {
   if (!Number.isInteger(maxInternationalWorkers) || maxInternationalWorkers < 1)
     throw new Error("Invalid worker limit");
-  if (!Number.isInteger(maxWarmInternationalWorkers) || maxWarmInternationalWorkers < 0)
+  if (
+    !Number.isInteger(maxWarmInternationalWorkers) ||
+    maxWarmInternationalWorkers < 0
+  )
     throw new Error("Invalid warm worker limit");
   const prepared = createWeightedCache(maxPreparedBytes);
-  let clock = 0, builds = 0, preparedHits = 0, workerEvictions = 0;
-  const key = (layer) => JSON.stringify([
-    layer.config.url, layer.config.object, Boolean(layer.config.autoObject),
-    Boolean(layer.config.includeExternal), Boolean(layer.config.sameState),
-    layer.config.stateId ?? null,
-  ]);
+  let clock = 0,
+    builds = 0,
+    preparedHits = 0,
+    workerEvictions = 0;
+  const key = (layer) =>
+    JSON.stringify([
+      layer.config.url,
+      layer.config.object,
+      Boolean(layer.config.autoObject),
+      Boolean(layer.config.includeExternal),
+      Boolean(layer.config.sameState),
+      layer.config.stateId ?? null,
+    ]);
   const layers = configs.map((config) => ({
     config,
     active: false,
@@ -200,7 +246,9 @@ export function createRegionalLayers({
             return;
           }
           layer.phase = "ready";
-          layer.quadtree = data.cells ? unpackCells(data.cells) : (data.quadtree ?? []);
+          layer.quadtree = data.cells
+            ? unpackCells(data.cells)
+            : (data.quadtree ?? []);
           builds++;
         } else if (data.type === "frame") {
           layer.busy = false;
@@ -210,7 +258,9 @@ export function createRegionalLayers({
           }
           if (improvesLod(data.level, layer.rendered, layer.target)) {
             layer.rendered = data.level;
-            layer.frame = data.geometryPacked ? unpackLines(data.geometryPacked) : data.geometry;
+            layer.frame = data.geometryPacked
+              ? unpackLines(data.geometryPacked)
+              : data.geometry;
             layer.phase = "ready";
           }
         }
@@ -223,7 +273,10 @@ export function createRegionalLayers({
       };
       const cached = layer.original ? layer : restore(layer);
       const send = (data, transfers = []) => {
-        worker.postMessage({ type: "init", config: layer.config, ...data }, transfers);
+        worker.postMessage(
+          { type: "init", config: layer.config, ...data },
+          transfers,
+        );
       };
       if (cached?.original?.coords) {
         const originalPacked = copyLines(cached.original);
@@ -263,15 +316,20 @@ export function createRegionalLayers({
   }
   function release(layer, retain = false) {
     if (retain && layer.original) {
-      prepared.set(key(layer), {
-        original: layer.original,
-        frame: layer.frame,
-        rendered: layer.rendered,
-        quadtree: layer.quadtree,
-      }, (layer.original.coords
-        ? layer.original.coords.byteLength + layer.original.offsets.byteLength
-        : estimateGeometryBytes(layer.original)) +
-        estimateGeometryBytes(layer.frame) + (layer.quadtree?.length ?? 0) * 64);
+      prepared.set(
+        key(layer),
+        {
+          original: layer.original,
+          frame: layer.frame,
+          rendered: layer.rendered,
+          quadtree: layer.quadtree,
+        },
+        (layer.original.coords
+          ? layer.original.coords.byteLength + layer.original.offsets.byteLength
+          : estimateGeometryBytes(layer.original)) +
+          estimateGeometryBytes(layer.frame) +
+          (layer.quadtree?.length ?? 0) * 64,
+      );
     }
     if (retain && layer.worker) workerEvictions++;
     layer.worker?.terminate();
@@ -302,25 +360,44 @@ export function createRegionalLayers({
       onChange();
     },
     reset,
-    cacheStats: () => ({ ...prepared.stats(), preparedHits, builds, workerEvictions,
-      warmWorkers: layers.filter((layer) => !layer.active && layer.worker).length,
-      activeWorkers: layers.filter((layer) => layer.active && layer.worker).length,
-      processingWorkers: layers.filter((layer) =>
-        layer.worker && (layer.busy || layer.phase === "loading")).length,
+    cacheStats: () => ({
+      ...prepared.stats(),
+      preparedHits,
+      builds,
+      workerEvictions,
+      warmWorkers: layers.filter((layer) => !layer.active && layer.worker)
+        .length,
+      activeWorkers: layers.filter((layer) => layer.active && layer.worker)
+        .length,
+      processingWorkers: layers.filter(
+        (layer) => layer.worker && (layer.busy || layer.phase === "loading"),
+      ).length,
       eligibleLayers: layers.filter((layer) => layer.active).length,
-      queuedLayers: layers.filter((layer) => layer.active && !layer.worker &&
-        layer.phase !== "error" && layer.target !== layer.rendered).length,
-      renderedLayers: layers.filter((layer) => layer.active && layer.frame).length,
-      failedLayers: layers.filter((layer) => layer.active && layer.phase === "error").length,
+      queuedLayers: layers.filter(
+        (layer) =>
+          layer.active &&
+          !layer.worker &&
+          layer.phase !== "error" &&
+          layer.target !== layer.rendered,
+      ).length,
+      renderedLayers: layers.filter((layer) => layer.active && layer.frame)
+        .length,
+      failedLayers: layers.filter(
+        (layer) => layer.active && layer.phase === "error",
+      ).length,
     }),
     // Only indicate datasets with no drawable frame yet; a visible frame being
     // refined, including a coarsening on zoom-out, is not a loading parent.
     loadingParents: () => {
       const parents = new Map();
       for (const layer of layers) {
-        if (!layer.active || layer.phase === "error" ||
-            layer.target === layer.rendered ||
-            layer.frame) continue;
+        if (
+          !layer.active ||
+          layer.phase === "error" ||
+          layer.target === layer.rendered ||
+          layer.frame
+        )
+          continue;
         const { country, stateId } = layer.config;
         if (!country) continue;
         const parent = { country, ...(stateId ? { stateId } : {}) };
@@ -329,27 +406,36 @@ export function createRegionalLayers({
       return [...parents.values()];
     },
     status: () =>
-      layers.map(({ config, active, phase, error, warning, rendered, worker }) => ({
-        id: config.id,
-        active,
-        warm: !active && Boolean(worker),
-        phase,
-        error,
-        warning,
-        rendered,
-      })),
+      layers.map(
+        ({ config, active, phase, error, warning, rendered, worker }) => ({
+          id: config.id,
+          active,
+          warm: !active && Boolean(worker),
+          phase,
+          error,
+          warning,
+          rendered,
+        }),
+      ),
     update(state, { enabled, level, focus = null, thresholds }) {
       const overlays = [];
       if (enabled && focus?.country === "USA" && focus.state) {
-        const template = layers.find((layer) => layer.config.id === "us-counties")?.config;
+        const template = layers.find(
+          (layer) => layer.config.id === "us-counties",
+        )?.config;
         const id = "us-counties-" + focus.state;
         if (template && !layers.some((layer) => layer.config.id === id))
-          layers.push({ config: { ...template, id, stateId: focus.state }, active: false, phase: "idle" });
+          layers.push({
+            config: { ...template, id, stateId: focus.state },
+            active: false,
+            phase: "idle",
+          });
       }
       const cone = orthographicViewCone(state);
       const candidates = layers.filter((layer) => {
         layer.active =
-          enabled && focusedLayerEligible(layer.config, focus) &&
+          enabled &&
+          focusedLayerEligible(layer.config, focus) &&
           layerActive(layer.config, state, layer.active, cone, thresholds);
         return layer.active && layer.config.international;
       });
@@ -377,26 +463,43 @@ export function createRegionalLayers({
           if (!layer.original) restore(layer);
         }
         layer.target =
-          Math.round(Math.max(0, Math.min(19, level + layer.config.offset)) * 10) / 10;
-        if (!layer.active && (layer.config.stateId ||
-          (focus !== null && !focusedLayerEligible(layer.config, focus)))) {
-          if (layer.worker || layer.original || layer.phase === "error") release(layer, true);
-        } else if (!layer.active && layer.config.international &&
-          (!layer.worker || layer.busy || layer.phase === "loading"))
+          Math.round(
+            Math.max(0, Math.min(19, level + layer.config.offset)) * 10,
+          ) / 10;
+        if (
+          !layer.active &&
+          (layer.config.stateId ||
+            (focus !== null && !focusedLayerEligible(layer.config, focus)))
+        ) {
+          if (layer.worker || layer.original || layer.phase === "error")
+            release(layer, true);
+        } else if (
+          !layer.active &&
+          layer.config.international &&
+          (!layer.worker || layer.busy || layer.phase === "loading")
+        )
           release(layer, true);
         else if (!layer.active && layer.phase === "error") release(layer, true);
       }
       const warm = layers
-        .filter((layer) => layer.config.international && !layer.active && layer.worker)
+        .filter(
+          (layer) =>
+            layer.config.international && !layer.active && layer.worker,
+        )
         .sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0));
-      for (const layer of warm.slice(maxWarmInternationalWorkers)) release(layer, true);
+      for (const layer of warm.slice(maxWarmInternationalWorkers))
+        release(layer, true);
       // Retain in-flight jobs first. Complete all visible datasets in
       // center-priority order, rather than limiting which datasets can draw.
-      const working = candidates.filter((layer) =>
-        layer.worker && (layer.busy || layer.phase === "loading"));
-      const pending = candidates.filter((layer) =>
-        needsWork(layer) && !working.includes(layer));
-      const selected = new Set([...working, ...pending].slice(0, maxInternationalWorkers));
+      const working = candidates.filter(
+        (layer) => layer.worker && (layer.busy || layer.phase === "loading"),
+      );
+      const pending = candidates.filter(
+        (layer) => needsWork(layer) && !working.includes(layer),
+      );
+      const selected = new Set(
+        [...working, ...pending].slice(0, maxInternationalWorkers),
+      );
       // Keep idle workers in remaining slots to avoid rebuilding indexes.
       for (const layer of candidates)
         if (selected.size < maxInternationalWorkers && layer.worker)
@@ -415,8 +518,11 @@ export function createRegionalLayers({
         // zoom-out never blanks visible boundaries.
         if (geometry)
           overlays.push({
-            geometry, color: config.color, width: config.width,
-            quadtree: layer.quadtree, quadtreeLevel: layer.rendered,
+            geometry,
+            color: config.color,
+            width: config.width,
+            quadtree: layer.quadtree,
+            quadtreeLevel: layer.rendered,
             quadtreeColor: regionalQuadtreeColor(config.id),
           });
       }

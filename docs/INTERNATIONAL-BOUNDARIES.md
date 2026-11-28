@@ -5,7 +5,6 @@ to the existing US Census atlas. No external browser requests are necessary.
 The empty checked-in catalog keeps ordinary installs and CI independent of
 network downloads.
 
-
 ## Unified CDN geometry transport (React globe)
 
 Append `?geometry=cdn` to select version-pinned jsDelivr assets for all
@@ -129,7 +128,6 @@ attribution; inspect the catalog license and source fields before distribution.
 
 Global data generation, distribution via npm/CDN, per-country attribution
 display, memory-byte budgets and validated global coverage remain follow-ups.
-
 
 ## Strict regional rendering and quadtree overlay
 

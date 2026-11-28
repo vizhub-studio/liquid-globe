@@ -1,5 +1,9 @@
 import { orthographicViewCone } from "./cull.mjs";
-import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue } from "./geographic-focus.mjs";
+import {
+  createGeographicFocus,
+  createSubdivisionAvailability,
+  createUnavailableSubdivisionCue,
+} from "./geographic-focus.mjs";
 import {
   createGlobeInteraction,
   attachGlobeInteraction,
@@ -100,8 +104,10 @@ let original,
   abort,
   disposed = false;
 const geometryCache = createSourceClient(
-    new Worker(new URL("./source-worker.mjs", import.meta.url), { type: "module" }),
-  );
+  new Worker(new URL("./source-worker.mjs", import.meta.url), {
+    type: "module",
+  }),
+);
 const regional = createRegionalLayers({
   connectSource: (url, onError) => geometryCache.connect(url, onError),
   configs: regionalConfig({
@@ -113,16 +119,21 @@ const regional = createRegionalLayers({
     }),
   onChange: schedule,
 });
-const internationalEnabled = new URLSearchParams(location.search).get("international") !== "0";
+const internationalEnabled =
+  new URLSearchParams(location.search).get("international") !== "0";
 const availability = createSubdivisionAvailability({ internationalEnabled });
 const unavailableCue = createUnavailableSubdivisionCue();
 const focusResolver = createGeographicFocus(globalThis.d3.geoContains);
-let focus = null, unavailableSubdivision = null, subdivisionDisplayEnabled = false;
+let focus = null,
+  unavailableSubdivision = null,
+  subdivisionDisplayEnabled = false;
 if (internationalEnabled) {
   loadRegionalCatalog(geometryCache.fetch)
     .then((catalog) => {
       if (!disposed) {
-        availability.setCountries(catalog.filter((r) => r.level === "ADM1").map((r) => r.iso));
+        availability.setCountries(
+          catalog.filter((r) => r.level === "ADM1").map((r) => r.iso),
+        );
         regional.addConfigs(
           regionalConfig({
             catalog,
@@ -136,7 +147,8 @@ if (internationalEnabled) {
       console.warn("International boundaries unavailable", error),
     );
 }
-let drawStats = null, lineStats = {};
+let drawStats = null,
+  lineStats = {};
 let requests = 0,
   frameMs = 0,
   atlasBytes = 0;
@@ -230,7 +242,8 @@ function diagnostics() {
           " ms"
         : "—"),
     "Atlas payload: " + atlasBytes + " bytes | geometry queries: " + requests,
-    "Geometry cache: " + JSON.stringify({ ...geometryCache.stats(), byUrl: undefined }),
+    "Geometry cache: " +
+      JSON.stringify({ ...geometryCache.stats(), byUrl: undefined }),
     "Regional cache: " + JSON.stringify(regional.cacheStats()),
     "Regional layers: " +
       regional
@@ -269,7 +282,10 @@ function diagnostics() {
     quadtreeStats: JSON.stringify(qt ?? null),
     lineStats: JSON.stringify(lineStats),
     regionalLayers: JSON.stringify(regional.status()),
-    geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
+    geometryCache: JSON.stringify({
+      downloads: geometryCache.stats(),
+      regional: regional.cacheStats(),
+    }),
   });
 }
 // Single frame scheduler: at most one rAF is outstanding, each frame advances
@@ -329,8 +345,10 @@ function advanceCamera() {
   }
   syncState();
 }
-let sceneDirty = true, lastPulseDraw = -Infinity;
-let loadingParents = [], overlays = [];
+let sceneDirty = true,
+  lastPulseDraw = -Infinity;
+let loadingParents = [],
+  overlays = [];
 function schedule(dirty = true) {
   if (dirty) {
     sceneDirty = true;
@@ -348,7 +366,12 @@ function schedule(dirty = true) {
       lastPulseDraw = time;
       render(refresh, time);
     }
-    if (moving || sceneDirty || (!reducedMotion && loadingParents.length) || unavailableSubdivision?.pending)
+    if (
+      moving ||
+      sceneDirty ||
+      (!reducedMotion && loadingParents.length) ||
+      unavailableSubdivision?.pending
+    )
       schedule(false);
   });
 }
@@ -364,8 +387,14 @@ function render(refresh, time) {
     const minimapGeojson = minimapFrame?.geojson ?? null;
     const viewState = { ...state, viewCone: orthographicViewCone(state) };
     if (refresh) {
-      subdivisionDisplayEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
-      focus = subdivisionDisplayEnabled ? focusResolver.resolve(viewState) : null;
+      subdivisionDisplayEnabled =
+        ready &&
+        Boolean(activeGeojson) &&
+        !selectedFile &&
+        sourceName !== "fixture";
+      focus = subdivisionDisplayEnabled
+        ? focusResolver.resolve(viewState)
+        : null;
       overlays = regional.update(viewState, {
         enabled: subdivisionDisplayEnabled,
         original: $("mode").value === "original",
@@ -373,11 +402,18 @@ function render(refresh, time) {
       });
       loadingParents = regional.loadingParents();
     }
-    unavailableSubdivision = unavailableCue.update(focus, availability, time, reducedMotion);
+    unavailableSubdivision = unavailableCue.update(
+      focus,
+      availability,
+      time,
+      reducedMotion,
+    );
     const drawn = draw(
       {
         ...viewState,
-        subdivisionCountries: subdivisionDisplayEnabled ? availability.countries() : undefined,
+        subdivisionCountries: subdivisionDisplayEnabled
+          ? availability.countries()
+          : undefined,
         unavailableSubdivision,
         loadingParents,
         loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
@@ -396,14 +432,15 @@ function render(refresh, time) {
     );
     drawStats = drawn.stats;
     lineStats = drawn.lineStats;
-    if (refresh) drawMinimap?.(
-      {
-        ...viewState,
-        miniSize: 160,
-      },
-      minimapGeojson,
-      drawn.visible,
-    );
+    if (refresh)
+      drawMinimap?.(
+        {
+          ...viewState,
+          miniSize: 160,
+        },
+        minimapGeojson,
+        drawn.visible,
+      );
     frameMs = performance.now() - start;
     if (refresh) diagnostics();
   }
@@ -512,7 +549,10 @@ const keyboard = createKeyboardControls({
 const detachKeyboard = attachKeyboardControls(window, keyboard);
 // Deterministic hook for browser tests: jump the camera without animation.
 globalThis.globeDebug = {
-  cacheStats: () => ({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
+  cacheStats: () => ({
+    downloads: geometryCache.stats(),
+    regional: regional.cacheStats(),
+  }),
   setView({ rotation, scale }) {
     camera.brake();
     moving = false;
@@ -557,7 +597,9 @@ async function init() {
       atlasBytes = 0;
     } else {
       const cached = await geometryCache.load(
-        "../../node_modules/visionscarto-world-atlas/world/" + sourceName + ".json",
+        "../../node_modules/visionscarto-world-atlas/world/" +
+          sourceName +
+          ".json",
       );
       if (id !== epoch || disposed) return;
       atlasBytes = cached.bytes;

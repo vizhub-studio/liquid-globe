@@ -18,7 +18,12 @@ export function geoPacksAvailableCountries(inventory) {
     throw new Error("Invalid Geo Packs inventory");
   return new Set(
     inventory.files
-      .map((file) => /^\/data\/countries\/([A-Z]{3})\.adm1\.topo\.json$/.exec(file.name)?.[1])
+      .map(
+        (file) =>
+          /^\/data\/countries\/([A-Z]{3})\.adm1\.topo\.json$/.exec(
+            file.name,
+          )?.[1],
+      )
       .filter(Boolean),
   );
 }
@@ -38,8 +43,7 @@ export function geoPacksConfigs(inventory, world, topojson) {
   for (const feature of features) {
     const iso = feature.properties?.iso3;
     if (!available.has(iso) || iso === "USA" || seen.has(iso)) continue;
-    if (!["Polygon", "MultiPolygon"].includes(feature.geometry?.type))
-      continue;
+    if (!["Polygon", "MultiPolygon"].includes(feature.geometry?.type)) continue;
     const cap = computeFeatureCap(feature);
     if (!cap || !Number.isFinite(cap.radiusRad)) continue;
     seen.add(iso);
@@ -51,7 +55,9 @@ export function geoPacksConfigs(inventory, world, topojson) {
       autoObject: true,
       // World outlines are only an approximation to subdivision extents.
       // Pad the cap by 5 degrees to reduce cross-source boundary misses.
-      caps: [{ ...cap, radiusRad: Math.min(Math.PI, cap.radiusRad + Math.PI / 36) }],
+      caps: [
+        { ...cap, radiusRad: Math.min(Math.PI, cap.radiusRad + Math.PI / 36) },
+      ],
       enter: 3,
       exit: 2.7,
       offset: 3,
@@ -64,10 +70,15 @@ export function geoPacksConfigs(inventory, world, topojson) {
   return configs;
 }
 
-export async function loadGeoPacksConfigs(topojson, fetcher = globalThis.fetch, onCoverage = () => {}) {
+export async function loadGeoPacksConfigs(
+  topojson,
+  fetcher = globalThis.fetch,
+  onCoverage = () => {},
+) {
   async function json(url) {
     const response = await fetcher(url);
-    if (!response.ok) throw new Error("Geo Packs HTTP " + response.status + ": " + url);
+    if (!response.ok)
+      throw new Error("Geo Packs HTTP " + response.status + ": " + url);
     return response.json();
   }
   const [inventory, world] = await Promise.all([
@@ -81,13 +92,19 @@ export async function loadGeoPacksConfigs(topojson, fetcher = globalThis.fetch, 
 
 // Do not guess the object key of a remote topology.
 export function geoPacksObject(topology) {
-  if (topology?.type !== "Topology") throw new Error("Expected Geo Packs TopoJSON");
+  if (topology?.type !== "Topology")
+    throw new Error("Expected Geo Packs TopoJSON");
   const keys = Object.keys(topology.objects ?? {}).filter((key) => {
     const object = topology.objects[key];
-    return object.type === "GeometryCollection" &&
+    return (
+      object.type === "GeometryCollection" &&
       object.geometries.length > 0 &&
-      object.geometries.every((g) => ["Polygon", "MultiPolygon"].includes(g.type));
+      object.geometries.every((g) =>
+        ["Polygon", "MultiPolygon"].includes(g.type),
+      )
+    );
   });
-  if (keys.length !== 1) throw new Error("Expected one Geo Packs polygon collection");
+  if (keys.length !== 1)
+    throw new Error("Expected one Geo Packs polygon collection");
   return keys[0];
 }

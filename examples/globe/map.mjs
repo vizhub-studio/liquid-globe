@@ -1,5 +1,9 @@
 // Adapted from VizHub rPa9vFJ0kEvpjaJn-280C (MIT). Geometry only.
-import { filterVisibleFeatures, orthographicViewCone, renderLineCone } from "./cull.mjs";
+import {
+  filterVisibleFeatures,
+  orthographicViewCone,
+  renderLineCone,
+} from "./cull.mjs";
 import { createSphericalLineClipper } from "../../dist/index.js";
 import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
@@ -101,11 +105,27 @@ export function createGlobeRenderer(
       if (!cull && !clip) return geometry;
       const started = performance.now();
       const { geometry: visible, stats } = lineClipper(geometry, lineCone);
-      const totals = (lineStats[category] ??= { sourceVertices: 0, submittedVertices: 0,
-        sourceSegments: 0, rejectedSegments: 0, clippedSegments: 0,
-        rejectedLines: 0, visitedNodes: 0, cacheHits: 0, queries: 0, ms: 0 });
-      for (const key of ["sourceVertices", "submittedVertices", "sourceSegments",
-        "rejectedSegments", "clippedSegments", "rejectedLines", "visitedNodes"])
+      const totals = (lineStats[category] ??= {
+        sourceVertices: 0,
+        submittedVertices: 0,
+        sourceSegments: 0,
+        rejectedSegments: 0,
+        clippedSegments: 0,
+        rejectedLines: 0,
+        visitedNodes: 0,
+        cacheHits: 0,
+        queries: 0,
+        ms: 0,
+      });
+      for (const key of [
+        "sourceVertices",
+        "submittedVertices",
+        "sourceSegments",
+        "rejectedSegments",
+        "clippedSegments",
+        "rejectedLines",
+        "visitedNodes",
+      ])
         totals[key] += stats[key];
       totals.cacheHits += Number(stats.cacheHit);
       totals.queries++;
@@ -161,7 +181,8 @@ export function createGlobeRenderer(
       const available = state.subdivisionCountries;
       if (available?.size) {
         const features = target.features.filter((feature) =>
-          available.has(countryCode(feature)));
+          available.has(countryCode(feature)),
+        );
         if (features.length) {
           ctx.save();
           ctx.globalAlpha = 0.05;
@@ -176,7 +197,9 @@ export function createGlobeRenderer(
         ctx.save();
         ctx.globalAlpha = Math.abs(alpha);
         ctx.fillStyle = alpha > 0 ? "#ffffff" : "#000000";
-        const countries = new Set(parents.filter((p) => !p.stateId).map((p) => p.country));
+        const countries = new Set(
+          parents.filter((p) => !p.stateId).map((p) => p.country),
+        );
         for (const feature of target.features) {
           const code = countryCode(feature);
           if (countries.has(code)) {
@@ -201,8 +224,9 @@ export function createGlobeRenderer(
       }
       const unavailable = state.unavailableSubdivision;
       if (unavailable) {
-        const features = target.features.filter((feature) =>
-          countryCode(feature) === unavailable.country);
+        const features = target.features.filter(
+          (feature) => countryCode(feature) === unavailable.country,
+        );
         if (features.length) {
           ctx.save();
           ctx.globalAlpha = Math.abs(unavailable.alpha);
@@ -235,18 +259,27 @@ export function createGlobeRenderer(
         ? state.quadtreeBlendMode
         : "source-over";
       const trees = [
-        { cells: quadtree, level: state.quadtreeLevel ?? Infinity, color: "yellow" },
+        {
+          cells: quadtree,
+          level: state.quadtreeLevel ?? Infinity,
+          color: "yellow",
+        },
         ...overlays.map((overlay) => ({
           cells: overlay.quadtree,
           level: overlay.quadtreeLevel,
           color: overlay.quadtreeColor,
         })),
-      ].filter((tree) => tree.cells?.length).map((tree) => ({
-        ...tree, index: indexFor(tree.cells),
-      }));
+      ]
+        .filter((tree) => tree.cells?.length)
+        .map((tree) => ({
+          ...tree,
+          index: indexFor(tree.cells),
+        }));
       if (trees.length) {
         const started = performance.now();
-        let current = 0, traversal, drawing = false;
+        let current = 0,
+          traversal,
+          drawing = false;
         const metrics = (quadtreeStats = {
           total: trees.reduce((n, t) => n + t.cells.length, 0),
           indexed: trees.reduce((n, t) => n + t.index.cursor, 0),
@@ -271,7 +304,12 @@ export function createGlobeRenderer(
           while (current < trees.length) {
             const tree = trees[current];
             if (tree.index.cursor < tree.cells.length) return true;
-            traversal ??= createCellTraversal(tree.index, cone, tree.level, metrics);
+            traversal ??= createCellTraversal(
+              tree.index,
+              cone,
+              tree.level,
+              metrics,
+            );
             if (traversal.hasWork()) return true;
             flush();
             current++;

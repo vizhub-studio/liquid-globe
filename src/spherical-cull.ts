@@ -83,8 +83,11 @@ export function computeFeatureCap(feature: Feature): SphericalCap {
   const maxAngle = Math.acos(Math.max(-1, Math.min(1, minDot)));
   // A cap below a hemisphere contains every minor arc between its vertices.
   // Larger line caps are not geodesically convex: retain those conservatively.
-  if ((feature.geometry.type === "LineString" || feature.geometry.type === "MultiLineString") &&
-      maxAngle + CAP_MARGIN_RAD >= Math.PI / 2)
+  if (
+    (feature.geometry.type === "LineString" ||
+      feature.geometry.type === "MultiLineString") &&
+    maxAngle + CAP_MARGIN_RAD >= Math.PI / 2
+  )
     return { cx, cy, cz, radiusRad: Math.PI };
   return {
     cx,

@@ -1,4 +1,9 @@
-import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue, normalizeSubdivisionThresholds } from "../../../examples/globe/geographic-focus.mjs";
+import {
+  createGeographicFocus,
+  createSubdivisionAvailability,
+  createUnavailableSubdivisionCue,
+  normalizeSubdivisionThresholds,
+} from "../../../examples/globe/geographic-focus.mjs";
 import { orthographicViewCone } from "../../../examples/globe/cull.mjs";
 import {
   createGlobeInteraction,
@@ -14,7 +19,10 @@ import {
   levelForZoom,
   createLatestGeometry,
 } from "../../../examples/globe/lod.mjs";
-import { createGlobeRenderer, subdivisionPulseAlpha } from "../../../examples/globe/map.mjs";
+import {
+  createGlobeRenderer,
+  subdivisionPulseAlpha,
+} from "../../../examples/globe/map.mjs";
 import { createMinimapRenderer } from "../../../examples/globe/minimap.mjs";
 import { GlobeWorkerClient } from "../../../examples/globe/client.mjs";
 import { fixture } from "../../../examples/globe/fixture.mjs";
@@ -24,7 +32,10 @@ import {
   regionalConfig,
   loadRegionalCatalog,
 } from "../../../examples/globe/regional.mjs";
-import { GEO_PACKS_CREDITS, loadGeoPacksConfigs } from "../../../examples/globe/geopacks.mjs";
+import {
+  GEO_PACKS_CREDITS,
+  loadGeoPacksConfigs,
+} from "../../../examples/globe/geopacks.mjs";
 import {
   createGeometryResolver,
   geometryMode,
@@ -43,8 +54,14 @@ export function mountGlobe(root) {
     new URL(import.meta.env.BASE_URL + "globe-data/" + path, location.origin)
       .href;
   const params = new URLSearchParams(location.search);
-  const transport = geometryMode(params, import.meta.env.VITE_GEOMETRY_CDN_ONLY === "1");
-  const geometryAsset = createGeometryResolver({ mode: transport, localAsset: asset });
+  const transport = geometryMode(
+    params,
+    import.meta.env.VITE_GEOMETRY_CDN_ONLY === "1",
+  );
+  const geometryAsset = createGeometryResolver({
+    mode: transport,
+    localAsset: asset,
+  });
   const configs = (catalog = []) => {
     const files = new Map(catalog.map((r) => [r.id, r.file]));
     return regionalConfig({
@@ -141,14 +158,21 @@ export function mountGlobe(root) {
     abort,
     disposed = false;
   const geometryCache = createSourceClient(
-    new Worker(new URL("../../../examples/globe/source-worker.mjs", import.meta.url), { type: "module" }),
+    new Worker(
+      new URL("../../../examples/globe/source-worker.mjs", import.meta.url),
+      { type: "module" },
+    ),
   );
   const focusResolver = createGeographicFocus(d3.geoContains);
   const SUBDIVISION_KEY = "quadstream-globe-subdivision-thresholds";
   let thresholds = normalizeSubdivisionThresholds();
   try {
-    thresholds = normalizeSubdivisionThresholds(JSON.parse(localStorage.getItem(SUBDIVISION_KEY) ?? "{}"));
-  } catch { /* storage is optional */ }
+    thresholds = normalizeSubdivisionThresholds(
+      JSON.parse(localStorage.getItem(SUBDIVISION_KEY) ?? "{}"),
+    );
+  } catch {
+    /* storage is optional */
+  }
   const FOCUS_KEY = "quadstream-globe-focused-subdivisions";
   const focusControl = $("focused-subdivisions");
   try {
@@ -156,25 +180,37 @@ export function mountGlobe(root) {
   } catch {
     focusControl.checked = true;
   }
-  if (params.has("focused")) focusControl.checked = params.get("focused") !== "0";
-  let focus = null, stateIndexRequested = false;
+  if (params.has("focused"))
+    focusControl.checked = params.get("focused") !== "0";
+  let focus = null,
+    stateIndexRequested = false;
   const loadingStateFeatures = new Map();
   function resolveFocus(view, enabled) {
     if (!focusControl.checked) return null;
     if (!enabled) return {};
     const resolved = focusResolver.resolve(view, thresholds);
-    if (resolved.country === "USA" && !stateIndexRequested && params.get("counties") !== "0") {
+    if (
+      resolved.country === "USA" &&
+      !stateIndexRequested &&
+      params.get("counties") !== "0"
+    ) {
       stateIndexRequested = true;
-      geometryCache.load(geometryAsset("us/states-10m.json")).then(({ data }) => {
-        if (disposed) return;
-        const features = topojson.feature(data, data.objects.states).features;
-        focusResolver.setStates(features);
-        for (const feature of features)
-          loadingStateFeatures.set(String(feature.id).padStart(2, "0"), feature);
-        schedule();
-      }).catch((error) => {
-        if (!disposed) console.warn("State focus unavailable", error);
-      });
+      geometryCache
+        .load(geometryAsset("us/states-10m.json"))
+        .then(({ data }) => {
+          if (disposed) return;
+          const features = topojson.feature(data, data.objects.states).features;
+          focusResolver.setStates(features);
+          for (const feature of features)
+            loadingStateFeatures.set(
+              String(feature.id).padStart(2, "0"),
+              feature,
+            );
+          schedule();
+        })
+        .catch((error) => {
+          if (!disposed) console.warn("State focus unavailable", error);
+        });
     }
     return resolved;
   }
@@ -189,7 +225,9 @@ export function mountGlobe(root) {
   });
   const international = internationalMode(params, transport);
   let catalogStatus = international === "0" ? "disabled" : "loading";
-  const availability = createSubdivisionAvailability({ internationalEnabled: international !== "0" });
+  const availability = createSubdivisionAvailability({
+    internationalEnabled: international !== "0",
+  });
   const unavailableCue = createUnavailableSubdivisionCue();
   if (international !== "0") {
     const catalogRequest =
@@ -200,7 +238,10 @@ export function mountGlobe(root) {
         : loadRegionalCatalog(() =>
             geometryCache.fetch(asset("regional/catalog.json")),
           ).then((catalog) => {
-            if (!disposed) availability.setCountries(catalog.filter((r) => r.level === "ADM1").map((r) => r.iso));
+            if (!disposed)
+              availability.setCountries(
+                catalog.filter((r) => r.level === "ADM1").map((r) => r.iso),
+              );
             return configs(catalog);
           });
     if (international === "cdn") {
@@ -210,14 +251,21 @@ export function mountGlobe(root) {
       credits.rel = "noopener noreferrer";
       credits.textContent = "ADM1 sources and licenses (Geo Packs)";
       $("data-source").append(credits);
-      lifetime.signal.addEventListener("abort", () => credits.remove(), { once: true });
+      lifetime.signal.addEventListener("abort", () => credits.remove(), {
+        once: true,
+      });
     }
     catalogRequest
       .then((layers) => {
         if (disposed) return;
-        const internationalLayers = layers.filter((layer) => layer.international);
-        catalogStatus = internationalLayers.length + " layers (" +
-          (international === "cdn" ? "Geo Packs CDN" : "local") + ")";
+        const internationalLayers = layers.filter(
+          (layer) => layer.international,
+        );
+        catalogStatus =
+          internationalLayers.length +
+          " layers (" +
+          (international === "cdn" ? "Geo Packs CDN" : "local") +
+          ")";
         regional.addConfigs(internationalLayers);
         schedule();
       })
@@ -228,7 +276,8 @@ export function mountGlobe(root) {
         schedule();
       });
   }
-  let drawStats = null, lineStats = {};
+  let drawStats = null,
+    lineStats = {};
   let requests = 0,
     frameMs = 0,
     atlasBytes = 0;
@@ -322,9 +371,11 @@ export function mountGlobe(root) {
             " ms"
           : "—"),
       "Atlas payload: " + atlasBytes + " bytes | geometry queries: " + requests,
-      "Geometry cache: " + JSON.stringify({ ...geometryCache.stats(), byUrl: undefined }),
+      "Geometry cache: " +
+        JSON.stringify({ ...geometryCache.stats(), byUrl: undefined }),
       "Regional cache: " + JSON.stringify(regional.cacheStats()),
-      "Subdivision focus: " + (focus === null ? "all visible" : JSON.stringify(focus)),
+      "Subdivision focus: " +
+        (focus === null ? "all visible" : JSON.stringify(focus)),
       "Geometry transport: " + transport,
       "International catalog: " + catalogStatus,
       "Regional layers: " +
@@ -367,7 +418,10 @@ export function mountGlobe(root) {
       loadingParents: JSON.stringify(loadingParents),
       subdivisionFocus: JSON.stringify(focus),
       subdivisionThresholds: JSON.stringify(thresholds),
-      geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
+      geometryCache: JSON.stringify({
+        downloads: geometryCache.stats(),
+        regional: regional.cacheStats(),
+      }),
     });
   }
   // Single frame scheduler: at most one rAF is outstanding, each frame advances
@@ -427,9 +481,12 @@ export function mountGlobe(root) {
     }
     syncState();
   }
-  let sceneDirty = true, lastPulseDraw = -Infinity;
-  let loadingParents = [], overlays = [];
-  let unavailableSubdivision = null, subdivisionDisplayEnabled = false;
+  let sceneDirty = true,
+    lastPulseDraw = -Infinity;
+  let loadingParents = [],
+    overlays = [];
+  let unavailableSubdivision = null,
+    subdivisionDisplayEnabled = false;
   function schedule(dirty = true) {
     if (dirty) {
       sceneDirty = true;
@@ -447,7 +504,12 @@ export function mountGlobe(root) {
         lastPulseDraw = time;
         render(refresh, time);
       }
-      if (moving || sceneDirty || (!reducedMotion && loadingParents.length) || unavailableSubdivision?.pending)
+      if (
+        moving ||
+        sceneDirty ||
+        (!reducedMotion && loadingParents.length) ||
+        unavailableSubdivision?.pending
+      )
         schedule(false);
     });
   }
@@ -463,7 +525,11 @@ export function mountGlobe(root) {
       const minimapGeojson = minimapFrame?.geojson ?? null;
       const viewState = { ...state, viewCone: orthographicViewCone(state) };
       if (refresh) {
-        const regionalEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
+        const regionalEnabled =
+          ready &&
+          Boolean(activeGeojson) &&
+          !selectedFile &&
+          sourceName !== "fixture";
         subdivisionDisplayEnabled = regionalEnabled;
         focus = resolveFocus(viewState, regionalEnabled);
         overlays = regional.update(viewState, {
@@ -475,11 +541,18 @@ export function mountGlobe(root) {
         });
         loadingParents = regional.loadingParents();
       }
-      unavailableSubdivision = unavailableCue.update(focus, availability, time, reducedMotion);
+      unavailableSubdivision = unavailableCue.update(
+        focus,
+        availability,
+        time,
+        reducedMotion,
+      );
       const drawn = draw(
         {
           ...viewState,
-          subdivisionCountries: subdivisionDisplayEnabled ? availability.countries() : undefined,
+          subdivisionCountries: subdivisionDisplayEnabled
+            ? availability.countries()
+            : undefined,
           unavailableSubdivision,
           loadingParents,
           loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
@@ -500,14 +573,15 @@ export function mountGlobe(root) {
       );
       drawStats = drawn.stats;
       lineStats = drawn.lineStats;
-      if (refresh) drawMinimap?.(
-        {
-          ...viewState,
-          miniSize: 160,
-        },
-        minimapGeojson,
-        drawn.visible,
-      );
+      if (refresh)
+        drawMinimap?.(
+          {
+            ...viewState,
+            miniSize: 160,
+          },
+          minimapGeojson,
+          drawn.visible,
+        );
       frameMs = performance.now() - start;
       if (refresh) diagnostics();
     }
@@ -627,7 +701,10 @@ export function mountGlobe(root) {
   // Deterministic hook for browser tests: jump the camera without animation.
   const debug = (globalThis.globeDebug = {
     testModules: { d3, topojson, map, geometry },
-    cacheStats: () => ({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
+    cacheStats: () => ({
+      downloads: geometryCache.stats(),
+      regional: regional.cacheStats(),
+    }),
     setView({ rotation, scale }) {
       camera.brake();
       moving = false;
@@ -821,19 +898,24 @@ export function mountGlobe(root) {
   for (const key of ["adm1", "adm2"]) {
     listen($(key + "-threshold"), "input", () => {
       thresholds = normalizeSubdivisionThresholds({
-        ...thresholds, [key]: Number($(key + "-threshold").value),
+        ...thresholds,
+        [key]: Number($(key + "-threshold").value),
       });
       syncSubdivisionControls();
       try {
         localStorage.setItem(SUBDIVISION_KEY, JSON.stringify(thresholds));
-      } catch { /* storage is optional */ }
+      } catch {
+        /* storage is optional */
+      }
       schedule();
     });
   }
   listen(focusControl, "change", () => {
     try {
       localStorage.setItem(FOCUS_KEY, String(focusControl.checked));
-    } catch { /* storage is optional */ }
+    } catch {
+      /* storage is optional */
+    }
     schedule();
   });
   listen($("reset"), "click", reset);

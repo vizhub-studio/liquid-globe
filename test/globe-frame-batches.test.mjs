@@ -36,18 +36,24 @@ test("limits each frame to 500 visited cells and stops when complete", () => {
   const { scheduler, frames, tick } = harness();
   const visited = [],
     strokes = [];
-  scheduler.start(Array.from({ length: 1201 }, (_, i) => i), {
-    begin() {},
-    visit: (item) => visited.push(item),
-    end: () => strokes.push(visited.length),
-  });
+  scheduler.start(
+    Array.from({ length: 1201 }, (_, i) => i),
+    {
+      begin() {},
+      visit: (item) => visited.push(item),
+      end: () => strokes.push(visited.length),
+    },
+  );
   assert.equal(visited.length, 0);
   tick();
   assert.equal(visited.length, 500);
   tick();
   tick();
   assert.deepEqual(strokes, [500, 1000, 1201]);
-  assert.deepEqual(visited, Array.from({ length: 1201 }, (_, i) => i));
+  assert.deepEqual(
+    visited,
+    Array.from({ length: 1201 }, (_, i) => i),
+  );
   assert.equal(frames.size, 0);
 });
 

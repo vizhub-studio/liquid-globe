@@ -5,21 +5,28 @@ registerGlobeSuite(test, expect, {
   entry: process.env.GLOBE_BASE_PATH ?? "/migration/",
 });
 
-test("Vite subdivision sliders persist, enforce ordering and publish live thresholds", async ({ page }) => {
+test("Vite subdivision sliders persist, enforce ordering and publish live thresholds", async ({
+  page,
+}) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   const url = entry + "?fixture=1";
   const canvas = page.locator("#globe");
-  const read = async () => JSON.parse(await canvas.getAttribute("data-subdivision-thresholds"));
+  const read = async () =>
+    JSON.parse(await canvas.getAttribute("data-subdivision-thresholds"));
   const open = async () => {
     if (await page.locator("#panel").isHidden())
       await page.locator("#settings-toggle").click();
   };
-  const change = (id, value) => page.locator("#" + id).evaluate((input, v) => {
-    input.value = String(v);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }, value);
+  const change = (id, value) =>
+    page.locator("#" + id).evaluate((input, v) => {
+      input.value = String(v);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }, value);
   await page.goto(url);
-  await expect(canvas).toHaveAttribute("data-subdivision-thresholds", '{"adm1":3,"adm2":6}');
+  await expect(canvas).toHaveAttribute(
+    "data-subdivision-thresholds",
+    '{"adm1":3,"adm2":6}',
+  );
   await open();
   await expect(page.locator("#adm1-threshold")).toHaveValue("3");
   await expect(page.locator("#adm2-threshold")).toHaveValue("6");

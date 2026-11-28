@@ -242,7 +242,6 @@ repair promotes arcs.
   source fallback. `examples/globe/repair.mjs` now cuts the loops so the feature
   simplifies normally. See `plans/UNSIMPLIFIED_GEOMETRY.md`.
 
-
 ### Quadtree overlay viewport pruning
 
 The shared globe renderer builds an identity-cached sparse cube-face hierarchy

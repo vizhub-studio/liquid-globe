@@ -12,8 +12,13 @@ export function packLines({ coordinates }) {
   return { coords, offsets };
 }
 export function unpackLines({ coords, offsets }) {
-  if (!(coords instanceof Float64Array) || !(offsets instanceof Uint32Array) ||
-      !offsets.length || offsets[0] !== 0 || offsets.at(-1) * 2 !== coords.length)
+  if (
+    !(coords instanceof Float64Array) ||
+    !(offsets instanceof Uint32Array) ||
+    !offsets.length ||
+    offsets[0] !== 0 ||
+    offsets.at(-1) * 2 !== coords.length
+  )
     throw new Error("Invalid regional line buffers");
   const coordinates = [];
   for (let i = 1; i < offsets.length; i++) {
@@ -48,9 +53,18 @@ export function unpackCells(data) {
     throw new Error("Invalid regional cell buffer");
   const cells = [];
   for (let k = 0; k < data.length; k += 4) {
-    const face = faces[data[k]], level = data[k + 1], i = data[k + 2], j = data[k + 3];
+    const face = faces[data[k]],
+      level = data[k + 1],
+      i = data[k + 2],
+      j = data[k + 3];
     if (!face) throw new Error("Invalid cube face");
-    cells.push({ face, level, i, j, key: face + ":" + level + ":" + i + ":" + j });
+    cells.push({
+      face,
+      level,
+      i,
+      j,
+      key: face + ":" + level + ":" + i + ":" + j,
+    });
   }
   return cells;
 }

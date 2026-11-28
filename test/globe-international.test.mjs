@@ -8,18 +8,29 @@ import {
 } from "../examples/globe/regional.mjs";
 
 test("regional quadtree palette is stable, bright and has twelve distinct colors", () => {
-  const ids = Array.from({ length: 26 * 26 }, (_, i) =>
-    "a" + String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26)) + "-adm1",
+  const ids = Array.from(
+    { length: 26 * 26 },
+    (_, i) =>
+      "a" +
+      String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26)) +
+      "-adm1",
   );
   const colors = ids.map(regionalQuadtreeColor);
   assert.deepEqual(ids.map(regionalQuadtreeColor), colors);
   const palette = new Set(colors);
   assert.equal(palette.size, 12);
   const luminance = (hex) => {
-    const channels = hex.slice(1).match(/../g).map((s) => parseInt(s, 16) / 255);
-    return channels.reduce((sum, c, i) =>
-      sum + [0.2126, 0.7152, 0.0722][i] *
-        (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), 0);
+    const channels = hex
+      .slice(1)
+      .match(/../g)
+      .map((s) => parseInt(s, 16) / 255);
+    return channels.reduce(
+      (sum, c, i) =>
+        sum +
+        [0.2126, 0.7152, 0.0722][i] *
+          (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+      0,
+    );
   };
   for (const color of palette) {
     assert.match(color, /^#[0-9a-f]{6}$/);
@@ -170,28 +181,48 @@ test("international ADM1 and ADM2 layers reject obsolete LOD frames", () => {
 
 test("international workers remain warm across repeated zoom reversals", () => {
   const workers = [];
-  const configs = regionalConfig({ catalog: [record("CAN")] })
-    .filter((config) => config.international);
+  const configs = regionalConfig({ catalog: [record("CAN")] }).filter(
+    (config) => config.international,
+  );
   const layers = createRegionalLayers({
     configs,
     createWorker: () => {
       const worker = {
         sent: [],
-        postMessage(message) { this.sent.push(message); },
-        terminate() { this.terminated = true; },
+        postMessage(message) {
+          this.sent.push(message);
+        },
+        terminate() {
+          this.terminated = true;
+        },
       };
       workers.push(worker);
       return worker;
     },
   });
-  const view = { initialScale: 100, scale: 600, width: 200, height: 200,
-    rotation: [0, 0, 0] };
+  const view = {
+    initialScale: 100,
+    scale: 600,
+    width: 200,
+    height: 200,
+    rotation: [0, 0, 0],
+  };
   const options = { enabled: true, original: true, level: 6 };
   layers.update(view, options);
-  const original = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const original = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+  };
   workers[0].onmessage({ data: { type: "ready", original } });
   assert.deepEqual(layers.update(view, options), []);
-  workers[0].onmessage({ data: { type: "frame", level: 9, geometry: original } });
+  workers[0].onmessage({
+    data: { type: "frame", level: 9, geometry: original },
+  });
   for (let i = 0; i < 10; i++) {
     assert.deepEqual(layers.update({ ...view, scale: 100 }, options), []);
     assert.equal(layers.cacheStats().warmWorkers, 1);
@@ -206,25 +237,47 @@ test("international workers remain warm across repeated zoom reversals", () => {
 test("evicted regional worker restarts from cached mesh", () => {
   const workers = [];
   const layers = createRegionalLayers({
-    configs: regionalConfig({ catalog: [record("CAN")] }).filter((c) => c.international),
+    configs: regionalConfig({ catalog: [record("CAN")] }).filter(
+      (c) => c.international,
+    ),
     maxWarmInternationalWorkers: 0,
     createWorker: () => {
       const worker = {
         sent: [],
-        postMessage(message) { this.sent.push(message); },
-        terminate() { this.terminated = true; },
+        postMessage(message) {
+          this.sent.push(message);
+        },
+        terminate() {
+          this.terminated = true;
+        },
       };
       workers.push(worker);
       return worker;
     },
   });
-  const view = { initialScale: 100, scale: 600, width: 200, height: 200, rotation: [0, 0, 0] };
+  const view = {
+    initialScale: 100,
+    scale: 600,
+    width: 200,
+    height: 200,
+    rotation: [0, 0, 0],
+  };
   const options = { enabled: true, original: true, level: 6 };
   layers.update(view, options);
-  const original = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const original = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+  };
   workers[0].onmessage({ data: { type: "ready", original } });
   assert.deepEqual(layers.update(view, options), []);
-  workers[0].onmessage({ data: { type: "frame", level: 9, geometry: original } });
+  workers[0].onmessage({
+    data: { type: "frame", level: 9, geometry: original },
+  });
   layers.update({ ...view, scale: 100 }, options);
   assert.ok(workers[0].terminated);
   assert.equal(layers.update(view, options)[0].geometry, original);
@@ -235,11 +288,12 @@ test("evicted regional worker restarts from cached mesh", () => {
   layers.reset();
 });
 
-
 test("all eligible countries render with bounded workers, strict frames and colored trees", () => {
   const workers = [];
   const configs = regionalConfig({
-    catalog: ["CAN", "BRA", "IND", "DEU", "FRA", "ITA", "ESP", "POL"].map((iso) => record(iso)),
+    catalog: ["CAN", "BRA", "IND", "DEU", "FRA", "ITA", "ESP", "POL"].map(
+      (iso) => record(iso),
+    ),
   }).filter((config) => config.international);
   const layers = createRegionalLayers({
     configs,
@@ -248,31 +302,57 @@ test("all eligible countries render with bounded workers, strict frames and colo
     createWorker: () => {
       const worker = {
         sent: [],
-        postMessage(message) { this.sent.push(message); },
-        terminate() { this.terminated = true; },
+        postMessage(message) {
+          this.sent.push(message);
+        },
+        terminate() {
+          this.terminated = true;
+        },
       };
       workers.push(worker);
       return worker;
     },
   });
-  const view = { initialScale: 100, scale: 600, width: 200, height: 200,
-    rotation: [0, 0, 0] };
+  const view = {
+    initialScale: 100,
+    scale: 600,
+    width: 200,
+    height: 200,
+    rotation: [0, 0, 0],
+  };
   const options = { enabled: true, original: true, level: 6 };
-  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const raw = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+  };
   const tree = [{ face: "+X", level: 1, i: 0, j: 0 }];
   assert.deepEqual(layers.update(view, options), []);
   assert.equal(layers.cacheStats().eligibleLayers, 8);
   for (let i = 0; i < 8; i++) {
     const worker = workers[i];
     assert.ok(worker);
-    worker.onmessage({ data: { type: "ready", original: raw, quadtree: tree } });
+    worker.onmessage({
+      data: { type: "ready", original: raw, quadtree: tree },
+    });
     assert.equal(layers.update(view, options).length, i);
     const id = worker.sent[0].config.id;
     worker.onmessage({ data: { type: "frame", level: 9, geometry: { id } } });
     const overlays = layers.update(view, options);
     assert.equal(overlays.length, i + 1);
-    assert.ok(overlays.every((o) => o.geometry !== raw && o.quadtree === tree &&
-      o.quadtreeLevel === 9 && o.quadtreeColor === regionalQuadtreeColor(o.geometry.id)));
+    assert.ok(
+      overlays.every(
+        (o) =>
+          o.geometry !== raw &&
+          o.quadtree === tree &&
+          o.quadtreeLevel === 9 &&
+          o.quadtreeColor === regionalQuadtreeColor(o.geometry.id),
+      ),
+    );
     assert.ok(layers.cacheStats().activeWorkers <= 2);
   }
   assert.equal(layers.cacheStats().renderedLayers, 8);
@@ -283,42 +363,75 @@ test("all eligible countries render with bounded workers, strict frames and colo
 test("failed regional processing never exposes original geometry", () => {
   let worker;
   const layers = createRegionalLayers({
-    configs: regionalConfig({ catalog: [record("CAN")] }).filter((c) => c.international),
+    configs: regionalConfig({ catalog: [record("CAN")] }).filter(
+      (c) => c.international,
+    ),
     createWorker: () => (worker = { postMessage() {}, terminate() {} }),
   });
-  const view = { initialScale: 100, scale: 600, width: 200, height: 200, rotation: [0, 0, 0] };
+  const view = {
+    initialScale: 100,
+    scale: 600,
+    width: 200,
+    height: 200,
+    rotation: [0, 0, 0],
+  };
   const options = { enabled: true, original: true, level: 6 };
   const raw = { type: "MultiLineString", coordinates: [] };
   layers.update(view, options);
   worker.onmessage({ data: { type: "ready", original: raw } });
   assert.deepEqual(layers.update(view, options), []);
-  worker.onmessage({ data: { type: "frame", level: 9, geometry: raw, warning: "invalid" } });
+  worker.onmessage({
+    data: { type: "frame", level: 9, geometry: raw, warning: "invalid" },
+  });
   assert.deepEqual(layers.update(view, options), []);
   assert.equal(layers.cacheStats().failedLayers, 1);
   layers.reset();
 });
 
-
 test("Canada loading parent follows queue, worker, first frame, cache and failure", () => {
   const workers = [];
   const layers = createRegionalLayers({
-    configs: regionalConfig({ catalog: [record("CAN"), record("BRA")] })
-      .filter((config) => config.international),
+    configs: regionalConfig({ catalog: [record("CAN"), record("BRA")] }).filter(
+      (config) => config.international,
+    ),
     maxInternationalWorkers: 1,
     createWorker: () => {
-      const worker = { sent: [], postMessage(m) { this.sent.push(m); }, terminate() {} };
+      const worker = {
+        sent: [],
+        postMessage(m) {
+          this.sent.push(m);
+        },
+        terminate() {},
+      };
       workers.push(worker);
       return worker;
     },
   });
-  const view = { initialScale: 100, scale: 600, width: 200, height: 200,
-    rotation: [0, 0, 0] };
+  const view = {
+    initialScale: 100,
+    scale: 600,
+    width: 200,
+    height: 200,
+    rotation: [0, 0, 0],
+  };
   const options = { enabled: true, level: 6 };
-  const countries = () => layers.loadingParents().map((p) => p.country).sort();
+  const countries = () =>
+    layers
+      .loadingParents()
+      .map((p) => p.country)
+      .sort();
   layers.update(view, options);
   assert.deepEqual(countries(), ["BRA", "CAN"]);
   assert.equal(workers.length, 1);
-  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const raw = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+  };
   const first = workers[0];
   const country = first.sent[0].config.country;
   first.onmessage({ data: { type: "ready", original: raw } });
@@ -346,7 +459,9 @@ test("zoom-out keeps US states, US counties and international boundaries drawabl
     createWorker: () => {
       const worker = {
         sent: [],
-        postMessage(message) { this.sent.push(message); },
+        postMessage(message) {
+          this.sent.push(message);
+        },
         terminate() {},
       };
       workers.push(worker);
@@ -366,12 +481,23 @@ test("zoom-out keeps US states, US counties and international boundaries drawabl
   assert.deepEqual(layers.update(view, options), []);
   assert.deepEqual(ids(), ["can-adm1", "can-adm2", "us-counties", "us-states"]);
 
-  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const raw = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+  };
   for (const worker of workers)
     worker.onmessage({ data: { type: "ready", original: raw } });
   // Genuinely unloaded datasets still report a parent while they have no frame.
   assert.deepEqual(
-    layers.loadingParents().map((parent) => parent.country).sort(),
+    layers
+      .loadingParents()
+      .map((parent) => parent.country)
+      .sort(),
     ["CAN", "USA"],
   );
   for (const worker of workers)
@@ -417,7 +543,9 @@ test("zoom-out keeps the focused county mesh drawable", () => {
     createWorker: () => {
       const worker = {
         sent: [],
-        postMessage(message) { this.sent.push(message); },
+        postMessage(message) {
+          this.sent.push(message);
+        },
         terminate() {},
       };
       workers.push(worker);
@@ -437,12 +565,20 @@ test("zoom-out keeps the focused county mesh drawable", () => {
     focus: { country: "USA", state: "48" },
   };
   assert.deepEqual(layers.update(view, options), []);
-  assert.deepEqual(
-    workers.map((worker) => worker.sent[0].config.id).sort(),
-    ["us-counties-48", "us-states"],
-  );
+  assert.deepEqual(workers.map((worker) => worker.sent[0].config.id).sort(), [
+    "us-counties-48",
+    "us-states",
+  ]);
 
-  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const raw = {
+    type: "MultiLineString",
+    coordinates: [
+      [
+        [0, 0],
+        [1, 1],
+      ],
+    ],
+  };
   for (const worker of workers) {
     worker.onmessage({ data: { type: "ready", original: raw } });
     worker.onmessage({

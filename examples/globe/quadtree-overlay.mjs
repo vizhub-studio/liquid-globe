@@ -102,13 +102,13 @@ export function createCellIndex(cells) {
       const i = Math.floor(cell.i / divisor);
       const j = Math.floor(cell.j / divisor);
       const slot = (i % 2) + 2 * (j % 2);
-      node = (node.children[slot] ??= {
+      node = node.children[slot] ??= {
         face: cell.face,
         level,
         i,
         j,
         children: [],
-      });
+      };
     }
     if (!node.occupied) {
       node.occupied = true;
@@ -129,7 +129,9 @@ export function createCellTraversal(index, cone, level, stats) {
       if (node.level > level) return;
       stats.visited++;
       const cap = (node.cap ??= cellCap(node));
-      if (!isCapVisible(cap, { ...cone, viewRadius: cone.viewRadius + 1e-12 })) {
+      if (
+        !isCapVisible(cap, { ...cone, viewRadius: cone.viewRadius + 1e-12 })
+      ) {
         stats.pruned++;
         return;
       }

@@ -98,7 +98,8 @@ In runtime.mjs, temporarily replace the `regional.update(state, { ... })` expres
 Append this temporary CSS to `quadstream-globe/src/index.css`:
 
 ```css
-#globe, #minimap {
+#globe,
+#minimap {
   transform: translateZ(0);
   will-change: transform;
 }
@@ -118,19 +119,19 @@ In Chrome or Edge, turn off Settings > System (or System and performance) > Use 
 
 Copy this table into an issue or local notes. Use **improved**, **unchanged**, **worse**, or **inconclusive**, with event counts/duration and relevant visual observations. No outcome is pre-filled.
 
-| Trial | Experiment | Result | Events / duration | Notes |
-| --- | --- | --- | --- | --- |
-| B | Unmodified baseline | | | |
-| 1 | Double buffer | | | |
-| 2 | No frame skipping | | | |
-| 3 | No smoothing | | | |
-| 4 | No viewport clipping | | | |
-| 5 | Original geometry | | | |
-| 6 | Fixed LOD | | | |
-| 7 | No regional overlays | | | |
-| 8 | CSS compositing hints | | | |
-| 9 | Alternative browser engine | | | |
-| 10 | Graphics acceleration off | | | |
+| Trial | Experiment                 | Result | Events / duration | Notes |
+| ----- | -------------------------- | ------ | ----------------- | ----- |
+| B     | Unmodified baseline        |        |                   |       |
+| 1     | Double buffer              |        |                   |       |
+| 2     | No frame skipping          |        |                   |       |
+| 3     | No smoothing               |        |                   |       |
+| 4     | No viewport clipping       |        |                   |       |
+| 5     | Original geometry          |        |                   |       |
+| 6     | Fixed LOD                  |        |                   |       |
+| 7     | No regional overlays       |        |                   |       |
+| 8     | CSS compositing hints      |        |                   |       |
+| 9     | Alternative browser engine |        |                   |       |
+| 10    | Graphics acceleration off  |        |                   |       |
 
 Suggested execution order: baseline, 3/4/5 (existing toggles), 1 (double buffering), then 2/6/7/8/9/10 as needed. If the glitch is present on the legacy demo, repeat the successful experiment there using [main.mjs](../examples/globe/main.mjs), which has similar render scheduling. If none works, collect a recording, browser/OS/GPU information, console errors, and a short reproducible gesture sequence before deciding whether deeper instrumentation is justified.
 

@@ -1,9 +1,23 @@
 // Regional topology goes directly from the source worker to the regional worker.
-export function createSourceClient(worker, baseUrl = globalThis.location?.href) {
-  const pending = new Map(), regional = new Map();
-  let id = 0, closed = false;
-  let stats = { entries: 0, bytes: 0, evictions: 0, hits: 0, joined: 0,
-    downloads: 0, failures: 0, pending: 0, byUrl: {} };
+export function createSourceClient(
+  worker,
+  baseUrl = globalThis.location?.href,
+) {
+  const pending = new Map(),
+    regional = new Map();
+  let id = 0,
+    closed = false;
+  let stats = {
+    entries: 0,
+    bytes: 0,
+    evictions: 0,
+    hits: 0,
+    joined: 0,
+    downloads: 0,
+    failures: 0,
+    pending: 0,
+    byUrl: {},
+  };
   function fail(error) {
     if (closed) return;
     closed = true;
@@ -22,7 +36,8 @@ export function createSourceClient(worker, baseUrl = globalThis.location?.href) 
     if (data.error) request.reject(new Error(data.error));
     else request.resolve(data.result);
   };
-  worker.onerror = (event) => fail(new Error(event.message || "Source worker failed"));
+  worker.onerror = (event) =>
+    fail(new Error(event.message || "Source worker failed"));
   worker.onmessageerror = () => fail(new Error("Source worker message failed"));
   function load(url) {
     if (closed) return Promise.reject(new Error("Source worker closed"));
@@ -49,7 +64,9 @@ export function createSourceClient(worker, baseUrl = globalThis.location?.href) 
       const { port1, port2 } = new MessageChannel();
       regional.set(requestId, onError);
       try {
-        worker.postMessage({ id: requestId, url, baseUrl, port: port1 }, [port1]);
+        worker.postMessage({ id: requestId, url, baseUrl, port: port1 }, [
+          port1,
+        ]);
       } catch (error) {
         regional.delete(requestId);
         port1.close();

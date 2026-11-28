@@ -105,17 +105,36 @@ export default function App() {
               </select>
             </label>
             <label>
-              <input id="focused-subdivisions" type="checkbox" defaultChecked /> Focused subdivisions
+              <input id="focused-subdivisions" type="checkbox" defaultChecked />{" "}
+              Focused subdivisions
             </label>
             <div className="lod-row">
               <label htmlFor="adm1-threshold">ADM1 zoom</label>
-              <input id="adm1-threshold" type="range" min="1" max="20" step="0.1" defaultValue="3" />
-              <output id="adm1-threshold-value" htmlFor="adm1-threshold">3×</output>
+              <input
+                id="adm1-threshold"
+                type="range"
+                min="1"
+                max="20"
+                step="0.1"
+                defaultValue="3"
+              />
+              <output id="adm1-threshold-value" htmlFor="adm1-threshold">
+                3×
+              </output>
             </div>
             <div className="lod-row">
               <label htmlFor="adm2-threshold">ADM2 zoom</label>
-              <input id="adm2-threshold" type="range" min="1" max="40" step="0.1" defaultValue="6" />
-              <output id="adm2-threshold-value" htmlFor="adm2-threshold">6×</output>
+              <input
+                id="adm2-threshold"
+                type="range"
+                min="1"
+                max="40"
+                step="0.1"
+                defaultValue="6"
+              />
+              <output id="adm2-threshold-value" htmlFor="adm2-threshold">
+                6×
+              </output>
             </div>
           </details>
           <details id="data-source">
