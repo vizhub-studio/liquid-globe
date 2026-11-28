@@ -1,3 +1,4 @@
+import { createSphericalLineClipper } from "../../dist/index.js";
 import { filterVisibleFeatures, orthographicViewCone } from "./cull.mjs";
 
 export function projectedViewportRing(d3, state, samplesPerEdge = 20) {
@@ -51,13 +52,17 @@ export function createMinimapRenderer(d3, ctx) {
     path = d3.geoPath(projection, ctx),
     graticule = d3.geoGraticule()(),
     sphere = { type: "Sphere" },
-    capCache = new WeakMap();
+    capCache = new WeakMap(),
+    lineClipper = createSphericalLineClipper();
 
   // Undefined means a standalone minimap; explicit null means no land drawn.
   return (state, full, visible) => {
     const size = state.miniSize ?? 160,
       dpr = state.dpr ?? 1,
-      geojson = full;
+      miniState = { rotation: state.rotation, width: size, height: size,
+        scale: size * 0.44, translation: [size / 2, size / 2] },
+      miniCone = orthographicViewCone(miniState),
+      geojson = filterVisibleFeatures(full, miniState, capCache);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
     projection
@@ -78,7 +83,7 @@ export function createMinimapRenderer(d3, ctx) {
     ctx.globalAlpha = 0.35;
     ctx.lineWidth = 0.5;
     ctx.beginPath();
-    path(graticule);
+    path(lineClipper(graticule, miniCone).geometry);
     ctx.stroke();
 
     if (geojson?.features?.length) {
@@ -96,7 +101,7 @@ export function createMinimapRenderer(d3, ctx) {
     // readiness. Never turn an explicit empty main frame into candidate land.
     const lit =
       visible === undefined
-        ? filterVisibleFeatures(geojson, state, capCache)
+        ? filterVisibleFeatures(full, state, capCache)
         : visible;
     if (lit?.features?.length) {
       ctx.fillStyle = "#3f3880";
