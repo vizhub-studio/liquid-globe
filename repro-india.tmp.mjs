@@ -37,7 +37,7 @@ for (const f of features) total += f.geometry.coordinates.length;
 console.log("features", features.length, "vertices", total);
 for (const maxLevel of [20, 22, 24, 25, 26]) {
   try {
-    const engine = buildSphericalQuadstream(
+    const engine = await buildSphericalQuadstream(
       { type: "FeatureCollection", features },
       { maxLevel },
     );

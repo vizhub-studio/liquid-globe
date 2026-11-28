@@ -48,8 +48,8 @@ const source = {
   ],
 };
 
-const dataset = buildQuadstream(source, { maxLevel: 12 });
-const result = dataset.query({ level: 4, bounds: [0, 0, 10, 10] });
+const dataset = await buildQuadstream(source, { maxLevel: 12 });
+const result = await dataset.query({ level: 4, bounds: [0, 0, 10, 10] });
 console.log(result.geojson, result.usedFallback);
 ```
 
@@ -117,3 +117,7 @@ npm run test:package
 ```
 
 See the [globe development guide](https://github.com/vizhub-studio/quadstream/blob/main/quadstream-globe/README.md) for browser tests. The modern implementation is MIT-licensed; historical code retains its existing license terms. See [LICENSE](https://github.com/vizhub-studio/quadstream/blob/main/LICENSE).
+
+### Cooperative computation
+
+`buildQuadstream` and `buildSphericalQuadstream` return promises, as do dataset and session `query` methods. Pass `signal`, `onProgress`, `onSlice`, and `sliceMs` to cooperative operations as needed. The default build slice target is 4 ms; individual synchronous operations can exceed it. No `Async` suffix is needed. Cancellation rejects with the abort reason. Lightweight accessors and atomic partition ingestion remain synchronous.

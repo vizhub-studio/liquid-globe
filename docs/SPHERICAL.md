@@ -11,8 +11,8 @@ import {
   importSphericalTopoJSON,
 } from "@vizhub/quadstream";
 const countries = importSphericalTopoJSON(atlas, "countries");
-const globe = buildSphericalQuadstream(countries);
-const { geojson, valid, promotedArcs } = globe.query({ level: 4.5 });
+const globe = await buildSphericalQuadstream(countries);
+const { geojson, valid, promotedArcs } = await globe.query({ level: 4.5 });
 ```
 
 The named TopoJSON decoder supports signed arcs, quantized transforms, feature

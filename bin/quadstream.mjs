@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { TextDecoder } from "node:util";
 import {
-  buildQuadstreamAsync,
+  buildQuadstream,
   exportPartitions,
   QuadstreamSession,
   importGeoJSON,
@@ -148,7 +148,7 @@ async function main() {
         "file-depth",
       );
     const bundle = exportPartitions(
-      await buildQuadstreamAsync(asSource(json(await read(input))), { maxLevel: level }),
+      await buildQuadstream(asSource(json(await read(input))), { maxLevel: level }),
       { fileDepth: depth },
     );
     validateManifest(bundle.manifest);
@@ -175,7 +175,7 @@ async function main() {
   if (cmd === "validate") {
     if ((await lstat(input)).isDirectory()) {
       const { m, session } = await load(input, read),
-        result = await session.queryAsync({ level: m.maxLevel - 1 });
+        result = await session.query({ level: m.maxLevel - 1 });
       if (!result.complete || result.omittedFeatures)
         throw new Error("Incomplete full-detail reconstruction");
       print({ valid: true, ...inspect(m) });
@@ -197,7 +197,7 @@ async function main() {
       m.maxLevel - 1,
       "level",
     );
-    const result = await session.queryAsync({ level, bounds });
+    const result = await session.query({ level, bounds });
     if (!result.complete) throw new Error("Incomplete query result");
     const data =
       format === "topojson"
@@ -214,12 +214,12 @@ async function main() {
     runs = [];
   for (let i = 0; i < iterations; i++) {
     const start = performance.now(),
-      dataset = await buildQuadstreamAsync(data, { maxLevel: level }),
+      dataset = await buildQuadstream(data, { maxLevel: level }),
       built = performance.now(),
       bundle = exportPartitions(dataset, { fileDepth: Math.min(4, level) }),
       packed = performance.now();
-    const coarse = await dataset.queryAsync({ level: 0 }),
-      full = await dataset.queryAsync({ level: level - 1 }),
+    const coarse = await dataset.query({ level: 0 }),
+      full = await dataset.query({ level: level - 1 }),
       done = performance.now();
     runs.push({
       buildMs: built - start,

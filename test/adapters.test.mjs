@@ -95,7 +95,7 @@ function compare(actual, expected) {
   });
 }
 for (const f of cases)
-  test("GeoJSON and TopoJSON round trip: " + f.geometry.type, () => {
+  test("GeoJSON and TopoJSON round trip: " + f.geometry.type, async () => {
     const input = fc(f),
       snapshot = structuredClone(input);
     assert.deepEqual(importGeoJSON(input), input);
@@ -106,12 +106,12 @@ for (const f of cases)
     );
     assert.deepEqual(input, snapshot);
   });
-test("GeoJSON single Feature import and empty output", () => {
+test("GeoJSON single Feature import and empty output", async () => {
   assert.deepEqual(importGeoJSON(line), fc(line));
   assert.deepEqual(exportGeoJSON(fc()), fc());
   assert.deepEqual(exportTopoJSON(fc()).arcs, []);
 });
-test("TopoJSON transformed delta arcs reset per arc, reverse via complement, and stitch", () => {
+test("TopoJSON transformed delta arcs reset per arc, reverse via complement, and stitch", async () => {
   const t = {
     type: "Topology",
     transform: { scale: [2, 3], translate: [10, -5] },
@@ -145,7 +145,7 @@ test("TopoJSON transformed delta arcs reset per arc, reverse via complement, and
   ]);
   assert.equal(result.features[1].properties, null);
 });
-test("unquantized arcs are absolute, never delta-accumulated", () => {
+test("unquantized arcs are absolute, never delta-accumulated", async () => {
   const t = {
     type: "Topology",
     arcs: [
@@ -161,7 +161,7 @@ test("unquantized arcs are absolute, never delta-accumulated", () => {
     [5, 6],
   ]);
 });
-test("adjacent polygons share signed arc references and reconstruct exact boundaries", () => {
+test("adjacent polygons share signed arc references and reconstruct exact boundaries", async () => {
   const left = feature(
     "Polygon",
     [
@@ -286,7 +286,7 @@ const badGeo = [
   ["CRS", { ...fc(line), crs: { type: "name" } }],
 ];
 for (const [name, value] of badGeo)
-  test("reject GeoJSON " + name, () =>
+  test("reject GeoJSON " + name, async () =>
     assert.throws(() => importGeoJSON(value)),
   );
 const topoInput = {
@@ -330,12 +330,12 @@ const badTopo = [
   ],
 ];
 for (const [name, mutate] of badTopo)
-  test("reject TopoJSON " + name, () => {
+  test("reject TopoJSON " + name, async () => {
     const t = structuredClone(topoInput);
     mutate(t);
     assert.throws(() => importTopoJSON(t));
   });
-test("seeded line round trips preserve reverse direction and metadata", () => {
+test("seeded line round trips preserve reverse direction and metadata", async () => {
   let state = 12345;
   const next = () => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -353,13 +353,13 @@ test("seeded line round trips preserve reverse direction and metadata", () => {
   }
 });
 const bundle = exportPartitions(
-  buildQuadstream(fc(feature("Polygon", [outer, hole], "p"))),
+  (await buildQuadstream(fc(feature("Polygon", [outer, hole], "p")))),
 );
-test("v1 manifest accepts generated JSON and progressive reconstruction converges", () => {
+test("v1 manifest accepts generated JSON and progressive reconstruction converges", async () => {
   const m = validateManifest(JSON.parse(JSON.stringify(bundle.manifest)));
   const s = new QuadstreamSession(m);
   for (const [k, v] of [...bundle.partitions].reverse()) s.load(k, v);
-  const result = s.query({ level: m.maxLevel - 1 });
+  const result = (await s.query({ level: m.maxLevel - 1 }));
   assert.equal(result.complete, true);
   compare(result.geojson, fc(feature("Polygon", [outer, hole], "p")));
 });
@@ -389,7 +389,7 @@ const badManifest = [
   ["partition level", (m) => (m.partitions[0].minLevel = 999)],
 ];
 for (const [name, mutate] of badManifest)
-  test("reject manifest " + name, () => {
+  test("reject manifest " + name, async () => {
     const m = structuredClone(bundle.manifest);
     mutate(m);
     assert.throws(() => validateManifest(m));

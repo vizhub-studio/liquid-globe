@@ -44,8 +44,8 @@ import {
 } from "@vizhub/quadstream";
 
 const countries = importSphericalTopoJSON(atlas, "countries");
-const globe = buildSphericalQuadstream(countries, { maxLevel: 20 });
-const { geojson, valid, promotedArcs } = globe.query({ level: 8.5 });
+const globe = await buildSphericalQuadstream(countries, { maxLevel: 20 });
+const { geojson, valid, promotedArcs } = await globe.query({ level: 8.5 });
 // Supply geojson to your D3 geoPath renderer.
 ```
 
@@ -139,13 +139,13 @@ surface; TypeScript is the authoritative source for exact structural types.
 buildQuadstream(
   input: FeatureCollection,
   options?: { maxLevel?: number },
-): QuadstreamDataset
+): Promise<QuadstreamDataset>
 
 dataset.query(options?: {
   level?: number;
   bounds?: Bounds;
   validate?: boolean;
-}): QueryResult
+}): Promise<QueryResult>
 ```
 
 `QuadstreamDataset` exposes `topology`, `quadtree`, and `arcTrees` for
@@ -255,8 +255,8 @@ importSphericalTopoJSON(input, objectName): FeatureCollection
 buildSphericalQuadstream(
   input: FeatureCollection,
   options?: { maxLevel?: number },
-): SphericalQuadstreamDataset
-dataset.query(options?: { level?: number }): QueryResult
+): Promise<SphericalQuadstreamDataset>
+dataset.query(options?: { level?: number }): Promise<QueryResult>
 ```
 
 The spherical API uses longitude/latitude degrees, D3's clockwise-small-interior
@@ -290,3 +290,19 @@ These safeguards and topology-safe preprocessing preserve shared-arc identity
 without promoting the query to a finer level. The globe demo separately isolates malformed
 source features, so one invalid atlas feature does not force its whole
 coordinate-connected component to full detail.
+
+### Async computation and cancellation
+
+The canonical build and query methods accept `CooperativeOptions` alongside their existing options. For example:
+
+```js
+const controller = new AbortController();
+const dataset = await buildQuadstream(source, {
+  signal: controller.signal,
+  onProgress: ({ stage, completed, total }) => console.log(stage, completed, total),
+  sliceMs: 4,
+});
+const frame = await dataset.query({ level: 5, signal: controller.signal });
+```
+
+Use `AbortController.abort()` to cancel pending work. `onSlice` reports measured computation time, excluding time waiting for the next task. The time target is cooperative, not a hard bound. Session queries observe a consistent snapshot of loaded vertices. Accessors, low-level geometry helpers, and atomic partition ingestion are synchronous.

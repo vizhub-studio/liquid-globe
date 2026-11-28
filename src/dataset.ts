@@ -45,10 +45,11 @@ export class QuadstreamDataset {
       this.topology.features.map((f, i) => ({ bounds: f.bounds, value: i })),
     );
   }
-  query(options: QueryOptions = {}): QueryResult {
+  /** @internal Synchronous reference for algorithm parity tests. */
+  querySync(options: QueryOptions = {}): QueryResult {
     return runSync(this.querySteps(options));
   }
-  queryAsync(options: QueryOptions & CooperativeOptions = {}): Promise<QueryResult> {
+  query(options: QueryOptions & CooperativeOptions = {}): Promise<QueryResult> {
     return runCooperative(this.querySteps(options), options);
   }
   private *querySteps(options: QueryOptions): Work<QueryResult> {
@@ -100,7 +101,8 @@ export class QuadstreamDataset {
     };
   }
 }
-export function buildQuadstream(
+/** @internal Synchronous reference for algorithm parity tests. */
+export function buildQuadstreamSync(
   input: FeatureCollection,
   options?: { maxLevel?: number },
 ): QuadstreamDataset {
@@ -108,7 +110,7 @@ export function buildQuadstream(
 }
 
 /** Cooperative construction using the same topology and priority algorithms. */
-export async function buildQuadstreamAsync(input: FeatureCollection, options: {maxLevel?: number} & CooperativeOptions = {}): Promise<QuadstreamDataset> {
+export async function buildQuadstream(input: FeatureCollection, options: {maxLevel?: number} & CooperativeOptions = {}): Promise<QuadstreamDataset> {
   const prepared = await runCooperative(preparePlanar(input, options.maxLevel ?? 20), options);
   options.signal?.throwIfAborted();
   return new QuadstreamDataset(input, options, prepared);

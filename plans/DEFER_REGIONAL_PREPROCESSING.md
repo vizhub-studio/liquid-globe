@@ -1,6 +1,6 @@
 # Shared regional worker with focus-driven cooperative scheduling
 
-**Status:** proposed standalone implementation scope. This planning PR does not change runtime behavior. Target main directly, independent of the source cache budget increase.
+**Status:** implementation in PR #63; final CI and device validation pending. Target main directly, independent of the source cache budget increase.
 
 ## Goals
 
@@ -34,7 +34,7 @@ Implement a resumable job runner inside the regional worker. A single active CPU
 
 1. Introduce independent source readiness/prefetch and fresh eligibility admission.
 2. Replace per-layer workers with one shared regional worker and keyed engine/frame registry; serialize jobs and coalesce pending targets.
-3. Add task-yielding resumable algorithms and cancellation checks, then wire focus invalidation through the scheduler. Preserve existing synchronous library API for other consumers; verify output parity.
+3. Add task-yielding resumable algorithms and cancellation checks, then wire focus invalidation through the scheduler. Migrate the canonical build and query APIs to async; verify output parity against internal synchronous references.
 4. Add deterministic scheduler/protocol tests and browser stress tests. Update globe docs and diagnostics.
 
 ## Acceptance
@@ -56,4 +56,4 @@ No new network concurrency cap, dwell-time debounce, source-cache policy changes
 
 Use generator-based cooperative computation as the primary async public computation API, without a backwards compatibility requirement. Migrate planar and spherical build/query callers, CLI, demos, tests and documentation in this PR before declaring the migration complete. Pure inexpensive accessors need not become asynchronous just for consistency. Add an initial globe loading progress indicator fed by actual stage checkpoints; use stage-local counts where known and indeterminate progress otherwise. Never present a fabricated overall percentage. Keep progress events separate from request completion and ignore obsolete generation messages.
 
-Current implementation is incremental: the async spherical build and published React worker paths are being introduced first. Remaining monolithic stages, public API migration, legacy demo parity and browser/device measurements require verification before readiness.
+Canonical planar and spherical builds and dataset/session queries now use the cooperative runner. The CLI, worker callers, package consumer and core tests await these APIs. Internal synchronous references remain for parity and CPU-only benchmarks. Both globe runtimes share the regional worker. Remaining atomic stages and actual cancellation latency need device measurement; final CI must pass before merge.

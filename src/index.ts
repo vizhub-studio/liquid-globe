@@ -1,4 +1,4 @@
-export { buildQuadstream, buildQuadstreamAsync, QuadstreamDataset } from "./dataset.js";
+export { buildQuadstream, QuadstreamDataset } from "./dataset.js";
 export { buildTopology } from "./topology.js";
 export { buildSparseQuadtree, cellKey, cellAddress } from "./quadtree.js";
 export {
@@ -17,6 +17,7 @@ export {
   partitionsWithVerticesInBounds,
 } from "./partition.js";
 export { QuadstreamSession } from "./session.js";
+export type { SessionQueryResult } from "./session.js";
 export { QuadstreamLoader, fetchFromBundle } from "./loader.js";
 export type { PartitionFetcher, LoaderOptions } from "./loader.js";
 export {
@@ -73,7 +74,6 @@ export type {
 export {
   SphericalQuadstreamDataset,
   buildSphericalQuadstream,
-  buildSphericalQuadstreamAsync,
   importSphericalTopoJSON,
 } from "./spherical-dataset.js";
 export type { SphericalQueryOptions } from "./spherical-dataset.js";

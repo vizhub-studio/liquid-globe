@@ -4,7 +4,7 @@ import type { QuadstreamSession } from "./session.js";
 import type { QueryOptions, Bounds } from "./types.js";
 export type MapQuery = Omit<QueryOptions, "validate">;
 export interface MapFrame {
-  result: ReturnType<QuadstreamSession["query"]>;
+  result: Awaited<ReturnType<QuadstreamSession["query"]>>;
   targetLevel: number;
   final: boolean;
   loadedPartitions: number;
@@ -93,7 +93,7 @@ export class ProgressiveMap implements ProgressiveMapClient {
     };
     const emit = async (level: number, final: boolean) => {
       check();
-      const result = await session.queryAsync({ level, bounds, signal });
+      const result = await session.query({ level, bounds, signal });
       check();
       if (final && !result.complete)
         throw new Error("Incomplete final geometry");
@@ -111,13 +111,13 @@ export class ProgressiveMap implements ProgressiveMapClient {
       if (bounds) assertBounds(bounds); // validate bounds before fetching
       for (const level of [...new Set([0, Math.floor(target / 2), target])]) {
         await ensure(level);
-        const global = await session.queryAsync({ level, signal });
+        const global = await session.query({ level, signal });
         check();
         if (level === target) {
           if (!global.complete) {
             await emit(level, false);
             await ensure(session.manifest.maxLevel - 1);
-            if (!(await session.queryAsync({ level, signal })).complete)
+            if (!(await session.query({ level, signal })).complete)
               throw new Error("Incomplete global geometry");
           }
           await emit(level, true);

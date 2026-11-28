@@ -1,5 +1,5 @@
 import {
-  buildQuadstreamAsync,
+  buildQuadstream,
   exportPartitions,
   QuadstreamSession,
   QuadstreamLoader,
@@ -33,7 +33,7 @@ self.onmessage = async ({ data }) => {
             ? importTopoJSON(data.source)
             : importGeoJSON(data.source);
       const bundle = exportPartitions(
-        await buildQuadstreamAsync(input, { maxLevel: 16, signal: controller.signal }),
+        await buildQuadstream(input, { maxLevel: 16, signal: controller.signal }),
         { fileDepth: 2 },
       );
       if (token !== generation) return;

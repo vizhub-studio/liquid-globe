@@ -90,10 +90,11 @@ export class QuadstreamSession {
       (k) => !this.loaded.has(k),
     );
   }
-  query(options: QueryOptions = {}): SessionQueryResult {
+  /** @internal Synchronous reference for algorithm parity tests. */
+  querySync(options: QueryOptions = {}): SessionQueryResult {
     return runSync(this.querySteps(options, false));
   }
-  queryAsync(options: QueryOptions & CooperativeOptions = {}): Promise<SessionQueryResult> {
+  query(options: QueryOptions & CooperativeOptions = {}): Promise<SessionQueryResult> {
     return runCooperative(this.querySteps(options, true), options);
   }
   private *querySteps(options: QueryOptions, snapshot: boolean): Work<SessionQueryResult> {

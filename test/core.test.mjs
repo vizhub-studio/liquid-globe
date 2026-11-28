@@ -67,7 +67,7 @@ function seeded(seed) {
   };
 }
 
-test("topology shares exact reverse-facing arcs across adjacent polygons", () => {
+test("topology shares exact reverse-facing arcs across adjacent polygons", async () => {
   const t = buildTopology(c);
   assert.equal(t.features.length, 2);
   assert.equal(t.vertices.length, 6);
@@ -85,7 +85,7 @@ test("topology shares exact reverse-facing arcs across adjacent polygons", () =>
   );
 });
 
-test("topology preserves vertices shared by three shapes", () => {
+test("topology preserves vertices shared by three shapes", async () => {
   const junction = [0, 0];
   const t = buildTopology(
     collection(
@@ -100,9 +100,9 @@ test("topology preserves vertices shared by three shapes", () => {
   assert.ok(vertex?.critical, "three-shape junction must remain critical");
 });
 
-test("full detail exactly recovers original cyclic paths", () => {
-  const dataset = buildQuadstream(c, { maxLevel: 12 });
-  const result = dataset.query({ level: 11 });
+test("full detail exactly recovers original cyclic paths", async () => {
+  const dataset = (await buildQuadstream(c, { maxLevel: 12 }));
+  const result = (await dataset.query({ level: 11 }));
   assert.equal(result.usedFallback, false);
   for (let i = 0; i < 2; i++) {
     assert.equal(
@@ -112,13 +112,13 @@ test("full detail exactly recovers original cyclic paths", () => {
   }
 });
 
-test("reconstructed closed rings retain at least three distinct vertices", () => {
-  const dataset = buildQuadstream(
+test("reconstructed closed rings retain at least three distinct vertices", async () => {
+  const dataset = (await buildQuadstream(
     collection(rect("triangle", 0, 0, 10, 10), rect("adjacent", 10, 0, 20, 10)),
     { maxLevel: 8 },
-  );
+  ));
   for (let level = 0; level < dataset.quadtree.maxLevel; level++) {
-    const result = dataset.query({ level });
+    const result = (await dataset.query({ level }));
     for (const feature of result.geojson.features) {
       const ring = feature.geometry.coordinates[0];
       assert.equal(ring[0][0], ring.at(-1)[0]);
@@ -131,7 +131,7 @@ test("reconstructed closed rings retain at least three distinct vertices", () =>
   }
 });
 
-test("all supported geometry forms, holes, and multiline are reconstructed", () => {
+test("all supported geometry forms, holes, and multiline are reconstructed", async () => {
   const fc = collection(
     {
       type: "Feature",
@@ -217,8 +217,8 @@ test("all supported geometry forms, holes, and multiline are reconstructed", () 
       },
     },
   );
-  const ds = buildQuadstream(fc, { maxLevel: 14 });
-  const out = ds.query({ level: 13 });
+  const ds = (await buildQuadstream(fc, { maxLevel: 14 }));
+  const out = (await ds.query({ level: 13 }));
   assert.deepEqual(
     out.geojson.features.map((f) => f.geometry.type),
     fc.features.map((f) => f.geometry.type),
@@ -229,7 +229,7 @@ test("all supported geometry forms, holes, and multiline are reconstructed", () 
   assert.equal(out.geojson.features[3].geometry.coordinates.length, 2);
 });
 
-test("invalid topology and unsupported inputs reject without silent data loss", () => {
+test("invalid topology and unsupported inputs reject without silent data loss", async () => {
   assert.throws(
     () =>
       buildTopology(collection(rect("a", 0, 0, 1, 1), rect("a", 2, 2, 3, 3))),
@@ -344,7 +344,7 @@ test("invalid topology and unsupported inputs reject without silent data loss", 
   );
 });
 
-test("sparse quadtree deterministic occupancy and boundary clamping", () => {
+test("sparse quadtree deterministic occupancy and boundary clamping", async () => {
   assert.deepEqual(cellAddress(10, 10, [0, 0, 10, 10], 3), { i: 7, j: 7 });
   assert.deepEqual(cellAddress(0, 0, [0, 0, 10, 10], 3), { i: 0, j: 0 });
   assert.deepEqual(cellAddress(5, 5, [0, 0, 10, 10], 3), { i: 4, j: 4 });
@@ -363,7 +363,7 @@ test("sparse quadtree deterministic occupancy and boundary clamping", () => {
   assert.throws(() => buildSparseQuadtree(v, [0, 0, 1, 1], 1), /capacity/);
 });
 
-test("BLG tree preserves every index and nested selections across levels", () => {
+test("BLG tree preserves every index and nested selections across levels", async () => {
   const levels = [0, 7, 3, 8, 2, 9, 4, 1, 5, 6, 0];
   const tree = buildBlgTree(levels);
   assertBlgInvariants(tree);
@@ -384,7 +384,7 @@ test("BLG tree preserves every index and nested selections across levels", () =>
   );
   assert.throws(() => buildBlgTree([0, -1]), /nonnegative/);
 });
-test("BLG fractional levels use stable per-node thresholds", () => {
+test("BLG fractional levels use stable per-node thresholds", async () => {
   const levels = [0, 5, 5, 5, 6],
     a = buildBlgTree(levels),
     b = buildBlgTree(levels),
@@ -398,7 +398,7 @@ test("BLG fractional levels use stable per-node thresholds", () => {
   assert.deepEqual(selectBlgPositions(a, 6), [0, 1, 2, 3, 4]);
 });
 
-test("BLG handles long sorted and equal-level sequences without recursion", () => {
+test("BLG handles long sorted and equal-level sequences without recursion", async () => {
   for (const levels of [
     Array(40000).fill(2),
     Array.from({ length: 40000 }, (_, i) => i),
@@ -410,7 +410,7 @@ test("BLG handles long sorted and equal-level sequences without recursion", () =
   }
 });
 
-test("packed spatial index equals a brute-force scan for randomized bounding boxes", () => {
+test("packed spatial index equals a brute-force scan for randomized bounding boxes", async () => {
   const rng = seeded(42),
     items = [];
   for (let i = 0; i < 1000; i++) {
@@ -434,28 +434,28 @@ test("packed spatial index equals a brute-force scan for randomized bounding box
   assert.deepEqual(createSpatialIndex([]).query([0, 0, 1, 1]), []);
 });
 
-test("viewport queries match feature bbox scans", () => {
-  const ds = buildQuadstream(c, { maxLevel: 14 });
+test("viewport queries match feature bbox scans", async () => {
+  const ds = (await buildQuadstream(c, { maxLevel: 14 }));
   assert.deepEqual(
-    ds
-      .query({ bounds: [-1, -1, 9, 9], level: 13 })
+    (await ds
+      .query({ bounds: [-1, -1, 9, 9], level: 13 }))
       .geojson.features.map((f) => f.id),
     ["west"],
   );
   assert.deepEqual(
-    ds
-      .query({ bounds: [10, 0, 10, 10], level: 13 })
+    (await ds
+      .query({ bounds: [10, 0, 10, 10], level: 13 }))
       .geojson.features.map((f) => f.id),
     ["west", "east"],
   );
   assert.deepEqual(
-    ds.query({ bounds: [100, 100, 101, 101] }).geojson.features,
+    (await ds.query({ bounds: [100, 100, 101, 101] })).geojson.features,
     [],
   );
-  assert.throws(() => ds.query({ level: 14 }), /Invalid query level/);
+  await assert.rejects(async () => (await ds.query({ level: 14 })), /Invalid query level/);
 });
 
-test("binary partition roundtrip, checksum, version and length validation", () => {
+test("binary partition roundtrip, checksum, version and length validation", async () => {
   const input = [
     { id: 1, x: -11.125, y: 1e-9, level: 3 },
     { id: 9, x: 2, y: 20, level: 13 },
@@ -474,8 +474,8 @@ test("binary partition roundtrip, checksum, version and length validation", () =
   assert.throws(() => decodePartition(new Uint8Array([1, 2, 3, 4])), /magic/);
 });
 
-test("manifest partitions account for every vertex, deterministic bytes, and session convergence", () => {
-  const ds = buildQuadstream(c, { maxLevel: 10 });
+test("manifest partitions account for every vertex, deterministic bytes, and session convergence", async () => {
+  const ds = (await buildQuadstream(c, { maxLevel: 10 }));
   const a = exportPartitions(ds, { fileDepth: 3 }),
     b = exportPartitions(ds, { fileDepth: 3 });
   assert.deepEqual(a.manifest, b.manifest);
@@ -489,7 +489,7 @@ test("manifest partitions account for every vertex, deterministic bytes, and ses
   assert.equal(a.manifest.partitions[0].key, "base");
   const session = new QuadstreamSession(a.manifest);
   assert.ok(session.missingKeys(9).length);
-  assert.equal(session.query({ level: 9 }).complete, false);
+  assert.equal((await session.query({ level: 9 })).complete, false);
   const entries = [...a.partitions].reverse();
   for (const [key, bytes] of entries) {
     if (key === "base") continue;
@@ -499,17 +499,17 @@ test("manifest partitions account for every vertex, deterministic bytes, and ses
   assert.ok(session.missingKeys(9).includes("base"));
   session.load("base", a.partitions.get("base"));
   assert.deepEqual(session.missingKeys(9), []);
-  const recovered = session.query({ level: 9 });
+  const recovered = (await session.query({ level: 9 }));
   assert.equal(recovered.complete, true);
-  assert.deepEqual(recovered.geojson, ds.query({ level: 9 }).geojson);
+  assert.deepEqual(recovered.geojson, (await ds.query({ level: 9 })).geojson);
   assert.deepEqual(
     requiredPartitionKeys(a.manifest, 9).sort(),
     [...a.partitions.keys()].sort(),
   );
 });
 
-test("tampering, unknown partitions, duplicate manifest vertex IDs fail before mutation", () => {
-  const ds = buildQuadstream(c, { maxLevel: 12 }),
+test("tampering, unknown partitions, duplicate manifest vertex IDs fail before mutation", async () => {
+  const ds = (await buildQuadstream(c, { maxLevel: 12 })),
     bundle = exportPartitions(ds);
   const session = new QuadstreamSession(bundle.manifest);
   const [key, bytes] = [...bundle.partitions][0];
@@ -528,7 +528,7 @@ test("tampering, unknown partitions, duplicate manifest vertex IDs fail before m
   );
 });
 
-test("randomized simple polygon runs retain all source vertices at full detail", () => {
+test("randomized simple polygon runs retain all source vertices at full detail", async () => {
   const rng = seeded(999);
   for (let i = 0; i < 150; i++) {
     const sides = 4 + Math.floor(rng() * 16),
@@ -545,8 +545,8 @@ test("randomized simple polygon runs retain all source vertices at full detail",
       properties: {},
       geometry: { type: "Polygon", coordinates: [[...pts, pts[0]]] },
     });
-    const ds = buildQuadstream(source, { maxLevel: 20 });
-    const out = ds.query({ level: 19 });
+    const ds = (await buildQuadstream(source, { maxLevel: 20 }));
+    const out = (await ds.query({ level: 19 }));
     assert.equal(out.usedFallback, false, `seed case ${i}`);
     assert.equal(
       normalizedCycle(out.geojson.features[0].geometry.coordinates[0]),
@@ -555,7 +555,7 @@ test("randomized simple polygon runs retain all source vertices at full detail",
   }
 });
 
-test("shared-arc reconstruction remains identical under mixed simplification levels", () => {
+test("shared-arc reconstruction remains identical under mixed simplification levels", async () => {
   const left = {
     type: "Feature",
     id: "left",
@@ -598,14 +598,14 @@ test("shared-arc reconstruction remains identical under mixed simplification lev
       ],
     },
   };
-  const ds = buildQuadstream(collection(left, right), { maxLevel: 12 });
+  const ds = (await buildQuadstream(collection(left, right), { maxLevel: 12 }));
   const t = ds.topology;
   const refL = t.features[0].paths[0].arcs;
   const refR = t.features[1].paths[0].arcs;
   const shared = refL.filter((r) => refR.includes(-r));
   assert.ok(shared.length >= 1);
   for (let level = 0; level < 12; level++) {
-    const out = ds.query({ level });
+    const out = (await ds.query({ level }));
     assert.equal(out.geojson.features.length, 2);
     for (const f of out.geojson.features)
       assert.equal(validPolygon(f.geometry.coordinates), true);
@@ -617,7 +617,7 @@ test("shared-arc reconstruction remains identical under mixed simplification lev
   }
 });
 
-test("quadtree vertex assignment invariant under permutation with distinct coordinates", () => {
+test("quadtree vertex assignment invariant under permutation with distinct coordinates", async () => {
   const rng = seeded(1299);
   const v = Array.from({ length: 320 }, (_, id) => ({
     id,
@@ -635,20 +635,20 @@ test("quadtree vertex assignment invariant under permutation with distinct coord
   assert.deepEqual(byCoord(v, base), byCoord(shuffled, other));
 });
 
-test("every query level converges to synchronous dataset after loading all partitions", () => {
+test("every query level converges to synchronous dataset after loading all partitions", async () => {
   const source = collection(
     rect("a", 0, 0, 10, 10),
     rect("b", 10, 0, 20, 10),
     rect("c", 20, 0, 30, 10),
   );
-  const ds = buildQuadstream(source, { maxLevel: 14 });
+  const ds = (await buildQuadstream(source, { maxLevel: 14 }));
   const { manifest, partitions } = exportPartitions(ds, { fileDepth: 2 });
   const session = new QuadstreamSession(structuredClone(manifest));
   for (const [key, bytes] of [...partitions].reverse())
     session.load(key, bytes);
   for (let level = 0; level < manifest.maxLevel; level++) {
-    const expected = ds.query({ level });
-    const got = session.query({ level });
+    const expected = (await ds.query({ level }));
+    const got = (await session.query({ level }));
     assert.equal(got.complete, true, `level ${level}`);
     assert.equal(
       got.usedFallback,
@@ -659,7 +659,7 @@ test("every query level converges to synchronous dataset after loading all parti
   }
 });
 
-test("partition decoding rejects truncated and extra trailing records, and handles subarray offsets", () => {
+test("partition decoding rejects truncated and extra trailing records, and handles subarray offsets", async () => {
   const bytes = encodePartition([
     { id: 0, x: 0, y: -0, level: 0 },
     { id: 8, x: 2.5, y: 3.5, level: 18 },
@@ -676,7 +676,7 @@ test("partition decoding rejects truncated and extra trailing records, and handl
   assert.throws(() => decodePartition(bogus, 1000), /limit/);
 });
 
-test("geometry rejects holes that cross their enclosing ring and preserves well-formed holes", () => {
+test("geometry rejects holes that cross their enclosing ring and preserves well-formed holes", async () => {
   const outer = [
     [0, 0],
     [10, 0],
@@ -700,21 +700,21 @@ test("geometry rejects holes that cross their enclosing ring and preserves well-
   ];
   assert.equal(validPolygon([outer, within]), true);
   assert.equal(validPolygon([outer, crossing]), false);
-  assert.throws(
-    () =>
-      buildQuadstream(
+  await assert.rejects(
+    async () =>
+      (await buildQuadstream(
         collection({
           type: "Feature",
           id: "bad",
           properties: {},
           geometry: { type: "Polygon", coordinates: [outer, crossing] },
         }),
-      ),
+      )),
     /Invalid polygon/,
   );
 });
 
-test("fallback is consistent across separate viewports and partial feature selections", () => {
+test("fallback is consistent across separate viewports and partial feature selections", async () => {
   const source = collection(
     {
       type: "Feature",
@@ -742,9 +742,9 @@ test("fallback is consistent across separate viewports and partial feature selec
     },
     rect("separate", 100, 0, 110, 10),
   );
-  const ds = buildQuadstream(source, { maxLevel: 12 });
-  const global = ds.query({ level: 0 });
-  const remoteOnly = ds.query({ level: 0, bounds: [99, -1, 111, 11] });
+  const ds = (await buildQuadstream(source, { maxLevel: 12 }));
+  const global = (await ds.query({ level: 0 }));
+  const remoteOnly = (await ds.query({ level: 0, bounds: [99, -1, 111, 11] }));
   assert.equal(
     global.usedFallback,
     true,
@@ -758,18 +758,18 @@ test("fallback is consistent across separate viewports and partial feature selec
   assert.equal(remoteOnly.geojson.features.length, 1);
   assert.deepEqual(
     remoteOnly.geojson.features[0],
-    ds.query({ level: 11, bounds: [99, -1, 111, 11] }).geojson.features[0],
+    (await ds.query({ level: 11, bounds: [99, -1, 111, 11] })).geojson.features[0],
   );
   const { manifest, partitions } = exportPartitions(ds, { fileDepth: 3 });
   const session = new QuadstreamSession(manifest);
   for (const [key, bytes] of partitions) session.load(key, bytes);
-  const streamed = session.query({ level: 0, bounds: [99, -1, 111, 11] });
+  const streamed = (await session.query({ level: 0, bounds: [99, -1, 111, 11] }));
   assert.equal(streamed.complete, true);
   assert.equal(streamed.usedFallback, true);
   assert.deepEqual(streamed.geojson, remoteOnly.geojson);
 });
 
-test("degenerate zero-length input lines do not silently enter topology", () => {
+test("degenerate zero-length input lines do not silently enter topology", async () => {
   assert.throws(
     () =>
       buildTopology(
@@ -799,7 +799,7 @@ test("lazy loader fetches only needed levels and reuses validated session state"
     properties: {},
     geometry: { type: "LineString", coordinates: line },
   });
-  const ds = buildQuadstream(source, { maxLevel: 16 });
+  const ds = (await buildQuadstream(source, { maxLevel: 16 }));
   const bundle = exportPartitions(ds, { fileDepth: 1 });
   assert.ok(bundle.partitions.size > 1);
   const session = new QuadstreamSession(bundle.manifest);
@@ -819,7 +819,7 @@ test("lazy loader fetches only needed levels and reuses validated session state"
   assert.deepEqual(calls, requiredPartitionKeys(bundle.manifest, 0));
   const result = await loader.loadLatest({ level: 15 });
   assert.equal(result.complete, true);
-  assert.deepEqual(result.geojson, ds.query({ level: 15 }).geojson);
+  assert.deepEqual(result.geojson, (await ds.query({ level: 15 })).geojson);
   assert.equal(new Set(calls).size, bundle.partitions.size);
   assert.equal(loader.session.loadedKeys.length, bundle.partitions.size);
 });
@@ -839,7 +839,7 @@ test("loader respects concurrency limits and propagates fetch corruption", async
       ]),
     },
   });
-  const bundle = exportPartitions(buildQuadstream(source, { maxLevel: 18 }), {
+  const bundle = exportPartitions((await buildQuadstream(source, { maxLevel: 18 })), {
     fileDepth: 1,
   });
   let inFlight = 0,
@@ -890,7 +890,7 @@ test("latest-view cancellation prevents stale fetch results from being applied",
       coordinates: Array.from({ length: 100 }, (_, i) => [i, i * i]),
     },
   });
-  const bundle = exportPartitions(buildQuadstream(source, { maxLevel: 16 }), {
+  const bundle = exportPartitions((await buildQuadstream(source, { maxLevel: 16 })), {
     fileDepth: 1,
   });
   let resolveFirst;
@@ -928,7 +928,7 @@ test("aborted loader request rejects even when a custom fetcher ignores AbortSig
       ],
     },
   });
-  const bundle = exportPartitions(buildQuadstream(source, { maxLevel: 10 }), {
+  const bundle = exportPartitions((await buildQuadstream(source, { maxLevel: 10 })), {
     fileDepth: 1,
   });
   const session = new QuadstreamSession(bundle.manifest);

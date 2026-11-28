@@ -1,4 +1,4 @@
-import { buildSphericalQuadstreamAsync, canonicalLonLat } from "../../dist/index.js";
+import { buildSphericalQuadstream, canonicalLonLat } from "../../dist/index.js";
 import { internalBoundaryMeshAsync } from "./regional-geometry.mjs";
 import { geoPacksObject } from "./geopacks.mjs";
 import { createRegionalFrameCache, MiB } from "./geometry-cache.mjs";
@@ -71,7 +71,7 @@ async function run(m) {
         }
         if (coordinates.length >= 2) features.push({type:"Feature",id:String(features.length),properties:{},geometry:{type:"LineString",coordinates}});
       }
-      const engine = await buildSphericalQuadstreamAsync({type:"FeatureCollection",features},{
+      const engine = await buildSphericalQuadstream({type:"FeatureCollection",features},{
         maxLevel:20,signal,yieldTurn,onSlice,onProgress,
       });
       signal.throwIfAborted();
@@ -87,7 +87,7 @@ async function run(m) {
     self.postMessage({type:"prepared",id:m.id,built,retained,cells,registry:stats(),metrics:metrics()},cells ? [cells.buffer] : []);
     let frame = entry.frames.get(m.level);
     if (!frame) {
-      const selected = await entry.engine.queryAsync({level:m.level,signal,yieldTurn,sliceMs:4,onSlice});
+      const selected = await entry.engine.query({level:m.level,signal,yieldTurn,sliceMs:4,onSlice});
       signal.throwIfAborted();
       if (!selected?.valid) throw new Error("Invalid simplified regional boundaries");
       frame = {level:m.level,geometry:{type:"MultiLineString",coordinates:selected.geojson.features.map((f)=>f.geometry.coordinates)}};

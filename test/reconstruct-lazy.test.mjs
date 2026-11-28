@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { QuadstreamDataset } from "../dist/index.js";
+import { buildQuadstream } from "../dist/index.js";
 import { reconstructFeature } from "../dist/reconstruct.js";
 import { selectBlgPositions, buildBlgTree } from "../dist/blg.js";
 import { validPolygon, simpleClosedRing } from "../dist/index.js";
@@ -136,15 +136,15 @@ const summary = (r) => ({
   selectedVertices: r.selectedVertices,
 });
 
-test("lazy reconstruction equals the eager reference across levels on shared-arc tilings", () => {
+test("lazy reconstruction equals the eager reference across levels on shared-arc tilings", async () => {
   for (const [seed, cols, rows, edge] of [
     [1, 3, 3, 6],
     [2, 4, 2, 15],
     [3, 2, 2, 40],
   ]) {
-    const ds = new QuadstreamDataset(tiling(rng(seed), cols, rows, edge), {
+    const ds = (await buildQuadstream(tiling(rng(seed), cols, rows, edge), {
       maxLevel: 12,
-    });
+    }));
     const { arcs, features, vertices } = ds.topology;
     assert.ok(
       features.some((f) => f.paths.some((p) => p.arcs.some((a) => a < 0))),
@@ -164,8 +164,8 @@ test("lazy reconstruction equals the eager reference across levels on shared-arc
   }
 });
 
-test("per-arc level functions and missing coordinates match the reference", () => {
-  const ds = new QuadstreamDataset(tiling(rng(9), 3, 2, 12), { maxLevel: 10 });
+test("per-arc level functions and missing coordinates match the reference", async () => {
+  const ds = (await buildQuadstream(tiling(rng(9), 3, 2, 12), { maxLevel: 10 }));
   const { arcs, features, vertices } = ds.topology;
   const holes = new Set([3, 7, 11, 20]);
   const lookup = (id) =>
@@ -184,8 +184,8 @@ test("per-arc level functions and missing coordinates match the reference", () =
   assert.equal(anyMissing, true);
 });
 
-test("collapsed rings restore every original vertex, forward and reversed", () => {
-  const ds = new QuadstreamDataset(tiling(rng(4), 2, 2, 25), { maxLevel: 14 });
+test("collapsed rings restore every original vertex, forward and reversed", async () => {
+  const ds = (await buildQuadstream(tiling(rng(4), 2, 2, 25), { maxLevel: 14 }));
   const { arcs, features, vertices } = ds.topology;
   const lookup = (id) => [vertices[id].x, vertices[id].y];
   let collapsed = 0;
@@ -199,11 +199,11 @@ test("collapsed rings restore every original vertex, forward and reversed", () =
   assert.equal(collapsed, features.length);
 });
 
-test("dataset queries stay valid and identical in vertex counts at every integer level", () => {
-  const ds = new QuadstreamDataset(tiling(rng(6), 3, 3, 10), { maxLevel: 12 });
+test("dataset queries stay valid and identical in vertex counts at every integer level", async () => {
+  const ds = (await buildQuadstream(tiling(rng(6), 3, 3, 10), { maxLevel: 12 }));
   let previous = 0;
   for (let level = 0; level < 12; level++) {
-    const q = ds.query({ level });
+    const q = (await ds.query({ level }));
     assert.equal(q.geojson.features.length, 9);
     const total = q.geojson.features.reduce(
       (n, f) => n + f.geometry.coordinates[0].length,
@@ -214,7 +214,7 @@ test("dataset queries stay valid and identical in vertex counts at every integer
   }
 });
 
-test("collapsed closed paths are restored from original arc vertices, forward and reversed", () => {
+test("collapsed closed paths are restored from original arc vertices, forward and reversed", async () => {
   const vertices = [
     { x: 0, y: 0 },
     { x: 4, y: 0 },
@@ -246,7 +246,7 @@ test("collapsed closed paths are restored from original arc vertices, forward an
   }
 });
 
-test("collapsed rings are dropped when the policy says so, holes follow a hidden exterior", () => {
+test("collapsed rings are dropped when the policy says so, holes follow a hidden exterior", async () => {
   const vertices = [
     { x: 0, y: 0 },
     { x: 4, y: 0 },

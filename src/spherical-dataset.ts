@@ -370,7 +370,8 @@ export class SphericalQuadstreamDataset {
         );
     return { level, check, run, vis };
   }
-  query(options: SphericalQueryOptions = {}): QueryResult {
+  /** @internal Synchronous reference for algorithm parity tests. */
+  querySync(options: SphericalQueryOptions = {}): QueryResult {
     const s = this.session(options);
     const results = this.topology.features.map((f, i) => runSync(s.run(f, i)));
     const valid = results.every((r, i) => s.check(i, r));
@@ -408,7 +409,7 @@ export class SphericalQuadstreamDataset {
       selectedVertices: results.reduce((n, r) => n + r.selectedVertices, 0),
     };
   }
-  async queryAsync(options: SphericalQueryOptions & CooperativeOptions = {}): Promise<QueryResult> {
+  async query(options: SphericalQueryOptions & CooperativeOptions = {}): Promise<QueryResult> {
     const result = await this.queryInterruptible(options);
     if (!result) throw new DOMException("Aborted", "AbortError");
     return result;
@@ -416,7 +417,7 @@ export class SphericalQuadstreamDataset {
   async queryInterruptible(
     options: SphericalInterruptOptions = {},
   ): Promise<QueryResult | null> {
-    const { shouldAbort, yieldTurn, sliceMs = 8, signal, onProgress } = options;
+    const { shouldAbort, yieldTurn, sliceMs = 8, signal, onProgress, onSlice } = options;
     const s = this.session(options), features = this.topology.features;
     function* steps(): Work<QueryResult | null> {
       const results: Run[] = [];
@@ -441,10 +442,11 @@ export class SphericalQuadstreamDataset {
       return finish(results, valid);
     }
     const finish = (results: Run[], valid: boolean) => this.formatResult(s, results, valid);
-    return runCooperative(steps(), { yieldTurn, sliceMs, signal, onProgress });
+    return runCooperative(steps(), { yieldTurn, sliceMs, signal, onProgress, onSlice });
   }
 }
-export function buildSphericalQuadstream(
+/** @internal Synchronous reference for algorithm parity tests. */
+export function buildSphericalQuadstreamSync(
   input: FeatureCollection,
   options?: SphericalBuildOptions,
 ): SphericalQuadstreamDataset {
@@ -452,7 +454,7 @@ export function buildSphericalQuadstream(
 }
 
 /** Cooperative construction with the same deterministic preparation algorithm. */
-export async function buildSphericalQuadstreamAsync(input: FeatureCollection, options: SphericalBuildOptions & CooperativeOptions = {}): Promise<SphericalQuadstreamDataset> {
+export async function buildSphericalQuadstream(input: FeatureCollection, options: SphericalBuildOptions & CooperativeOptions = {}): Promise<SphericalQuadstreamDataset> {
   const prepared = await runCooperative(prepareSpherical(input, options.maxLevel ?? 20), options);
   options.signal?.throwIfAborted();
   return new SphericalQuadstreamDataset(input, options, prepared);

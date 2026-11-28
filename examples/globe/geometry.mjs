@@ -1,6 +1,6 @@
+import { buildSphericalQuadstreamSync } from "../../dist/spherical-dataset.js";
 import {
   buildSphericalQuadstream,
-  buildSphericalQuadstreamAsync,
   sphericalConnectedComponents,
   canonicalLonLat,
   buildRobustSphericalGroups,
@@ -189,14 +189,14 @@ export function createGlobeGeometry(original, d3, { maxLevel = 20 } = {}) {
           ALWAYS_VISIBLE_COUNTRY_NAMES.has(original.properties?.name)
         );
       });
-      const engine = buildSphericalQuadstream(input, {
+      const engine = buildSphericalQuadstreamSync(input, {
         maxLevel,
         alwaysVisiblePolygons: alwaysVisiblePolygons(
           { features: retained },
           d3,
         ),
       });
-      const full = engine.query({ level: maxLevel - 1 }).geojson.features;
+      const full = engine.querySync({ level: maxLevel - 1 }).geojson.features;
       if (!full.every((f, j) => d3Compatible(work[indices[j]], f, d3, true)))
         throw new Error("D3 full-detail oracle disagrees");
       return { indices, engine };
@@ -218,7 +218,7 @@ export async function createGlobeGeometryAsync(original, d3, { maxLevel = 20, si
     try {
       const input = { type: "FeatureCollection", features: indices.map((i) => ({ ...clean(work[i]), id: String(i) })) };
       const retained = input.features.filter((f, j) => ALWAYS_VISIBLE_COUNTRY_IDS.has(String(features[indices[j]].id)) || ALWAYS_VISIBLE_COUNTRY_NAMES.has(features[indices[j]].properties?.name));
-      const engine = await buildSphericalQuadstreamAsync(input, { maxLevel, alwaysVisiblePolygons: alwaysVisiblePolygons({features:retained},d3), signal, yieldTurn, onProgress });
+      const engine = await buildSphericalQuadstream(input, { maxLevel, alwaysVisiblePolygons: alwaysVisiblePolygons({features:retained},d3), signal, yieldTurn, onProgress });
       onProgress?.({stage:"Check full-detail geometry"});
       const selected = await engine.queryInterruptible({level:maxLevel-1,shouldAbort:()=>Boolean(signal?.aborted),yieldTurn,sliceMs:4});
       signal?.throwIfAborted();
@@ -364,7 +364,7 @@ function globeFromPrepared(original, d3, maxLevel, start, sourceVertices, { grou
       }
       applyGroup(
         g,
-        g.engine.query({ level, collapsedRingPolicy: "drop" }),
+        g.engine.querySync({ level, collapsedRingPolicy: "drop" }),
         level,
         out,
         stats,
