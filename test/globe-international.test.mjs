@@ -314,3 +314,127 @@ test("Canada loading parent follows queue, worker, first frame, cache and failur
   layers.reset();
   assert.deepEqual(countries(), []);
 });
+test("zoom-out keeps US states, US counties and international boundaries drawable", () => {
+  const workers = [];
+  const configs = regionalConfig({
+    catalog: [record("CAN"), record("CAN", "ADM2")],
+  });
+  const layers = createRegionalLayers({
+    configs,
+    createWorker: () => {
+      const worker = {
+        sent: [],
+        postMessage(message) { this.sent.push(message); },
+        terminate() {},
+      };
+      workers.push(worker);
+      return worker;
+    },
+  });
+  // Wide viewport so both the USA and the lon=0 international caps are visible.
+  const view = {
+    initialScale: 100,
+    scale: 800,
+    width: 2000,
+    height: 2000,
+    rotation: [0, 0, 0],
+  };
+  const options = { enabled: true, level: 9 };
+  const ids = () => workers.map((worker) => worker.sent[0].config.id).sort();
+  assert.deepEqual(layers.update(view, options), []);
+  assert.deepEqual(ids(), ["can-adm1", "can-adm2", "us-counties", "us-states"]);
+
+  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  for (const worker of workers)
+    worker.onmessage({ data: { type: "ready", original: raw } });
+  // Genuinely unloaded datasets still report a parent while they have no frame.
+  assert.deepEqual(
+    layers.loadingParents().map((parent) => parent.country).sort(),
+    ["CAN", "USA"],
+  );
+  for (const worker of workers)
+    worker.onmessage({
+      data: {
+        type: "frame",
+        level: 12,
+        geometry: { id: worker.sent[0].config.id, level: 12 },
+      },
+    });
+  assert.equal(layers.update(view, options).length, 4);
+  assert.deepEqual(layers.loadingParents(), []);
+
+  // Zoom out: request the coarser level, but keep the rendered frame visible.
+  const zoomedOut = layers.update(view, { ...options, level: 7 });
+  assert.equal(zoomedOut.length, 4);
+  assert.ok(zoomedOut.every((overlay) => overlay.geometry.level === 12));
+  assert.deepEqual(layers.loadingParents(), []);
+  assert.ok(
+    workers.every(
+      (worker) =>
+        worker.sent.at(-1).type === "query" && worker.sent.at(-1).level === 10,
+    ),
+  );
+
+  for (const worker of workers)
+    worker.onmessage({
+      data: {
+        type: "frame",
+        level: 10,
+        geometry: { id: worker.sent[0].config.id, level: 10 },
+      },
+    });
+  const refined = layers.update(view, { ...options, level: 7 });
+  assert.equal(refined.length, 4);
+  assert.ok(refined.every((overlay) => overlay.geometry.level === 10));
+  layers.reset();
+});
+test("zoom-out keeps the focused county mesh drawable", () => {
+  const workers = [];
+  const layers = createRegionalLayers({
+    configs: regionalConfig(),
+    createWorker: () => {
+      const worker = {
+        sent: [],
+        postMessage(message) { this.sent.push(message); },
+        terminate() {},
+      };
+      workers.push(worker);
+      return worker;
+    },
+  });
+  const view = {
+    initialScale: 100,
+    scale: 800,
+    width: 2000,
+    height: 2000,
+    rotation: [0, 0, 0],
+  };
+  const options = {
+    enabled: true,
+    level: 9,
+    focus: { country: "USA", state: "48" },
+  };
+  assert.deepEqual(layers.update(view, options), []);
+  assert.deepEqual(
+    workers.map((worker) => worker.sent[0].config.id).sort(),
+    ["us-counties-48", "us-states"],
+  );
+
+  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  for (const worker of workers) {
+    worker.onmessage({ data: { type: "ready", original: raw } });
+    worker.onmessage({
+      data: {
+        type: "frame",
+        level: 12,
+        geometry: { id: worker.sent[0].config.id, level: 12 },
+      },
+    });
+  }
+  assert.equal(layers.update(view, options).length, 2);
+  const zoomedOut = layers.update(view, { ...options, level: 7 });
+  assert.equal(zoomedOut.length, 2);
+  assert.ok(zoomedOut.every((overlay) => overlay.geometry.level === 12));
+  assert.deepEqual(layers.loadingParents(), []);
+  layers.reset();
+});
