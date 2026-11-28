@@ -8,7 +8,7 @@ import {
 } from "./interaction.mjs";
 import { createCamera } from "./physics.mjs";
 import { MIN_AUTO_LEVEL, levelForZoom, createLatestGeometry } from "./lod.mjs";
-import { createGlobeRenderer } from "./map.mjs";
+import { createGlobeRenderer, subdivisionPulseAlpha } from "./map.mjs";
 import { createMinimapRenderer } from "./minimap.mjs";
 import { GlobeWorkerClient } from "./client.mjs";
 import { fixture } from "./fixture.mjs";
@@ -321,19 +321,30 @@ function advanceCamera() {
   }
   syncState();
 }
-function schedule() {
-  // A dirty scene supersedes any unfinished overlay, even before its redraw.
-  draw.cancelQuadtree();
+let sceneDirty = true, lastPulseDraw = -Infinity;
+let loadingParents = [], overlays = [];
+function schedule(dirty = true) {
+  if (dirty) {
+    sceneDirty = true;
+    draw.cancelQuadtree();
+  }
   if (raf || disposed) return;
-  raf = requestAnimationFrame(() => {
+  raf = requestAnimationFrame((time) => {
     raf = 0;
+    const wasMoving = moving;
     advanceCamera();
+    const refresh = sceneDirty || wasMoving || moving;
     drawSkipped = moving && frameMs > MOTION_DRAW_BUDGET_MS && !drawSkipped;
-    if (!drawSkipped) render();
-    if (moving) schedule();
+    if (!drawSkipped && (refresh || time - lastPulseDraw >= 50)) {
+      sceneDirty = false;
+      lastPulseDraw = time;
+      render(refresh, time);
+    }
+    if (moving || sceneDirty || (!reducedMotion && loadingParents.length))
+      schedule(false);
   });
 }
-function render() {
+function render(refresh, time) {
   {
     const start = performance.now();
     const activeGeojson =
@@ -344,18 +355,23 @@ function render() {
           : null;
     const minimapGeojson = minimapFrame?.geojson ?? null;
     const viewState = { ...state, viewCone: orthographicViewCone(state) };
-    const overlays = regional.update(viewState, {
-      enabled:
-        ready &&
-        Boolean(activeGeojson) &&
-        !selectedFile &&
-        sourceName !== "fixture",
-      original: $("mode").value === "original",
-      level: targetLevelForView(),
-    });
+    if (refresh) {
+      overlays = regional.update(viewState, {
+        enabled:
+          ready &&
+          Boolean(activeGeojson) &&
+          !selectedFile &&
+          sourceName !== "fixture",
+        original: $("mode").value === "original",
+        level: targetLevelForView(),
+      });
+      loadingParents = regional.loadingParents();
+    }
     const drawn = draw(
       {
         ...viewState,
+        loadingParents,
+        loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
         // Cheap path (no glow) while the camera is moving or being driven.
         interacting: state.interacting || moving,
         showQuadtree: $("show-quadtree").checked,
@@ -371,7 +387,7 @@ function render() {
     );
     drawStats = drawn.stats;
     lineStats = drawn.lineStats;
-    drawMinimap?.(
+    if (refresh) drawMinimap?.(
       {
         ...viewState,
         miniSize: 160,
@@ -380,7 +396,7 @@ function render() {
       drawn.visible,
     );
     frameMs = performance.now() - start;
-    diagnostics();
+    if (refresh) diagnostics();
   }
 }
 function targetLevelForView() {
