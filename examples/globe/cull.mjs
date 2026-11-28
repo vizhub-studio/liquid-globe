@@ -54,6 +54,14 @@ export function orthographicViewCone({
   };
 }
 
+// A render cone includes a small screen-space guard for strokes, antialiasing
+// and projection resampling. D3 remains responsible for exact limb clipping.
+export function renderLineCone(state, cone = orthographicViewCone(state)) {
+  const { scale = 1 } = state;
+  const radius = Math.asin(Math.min(1, Math.sin(cone.viewRadius) + 4 / Math.max(1, scale)));
+  return { ...cone, viewRadius: radius + 1e-6 };
+}
+
 export function filterVisibleFeatures(geojson, state, capCache, source) {
   const features = geojson?.features;
   if (!features?.length) return geojson;
