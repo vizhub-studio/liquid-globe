@@ -1,4 +1,4 @@
-import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue } from "../../../examples/globe/geographic-focus.mjs";
+import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue, normalizeSubdivisionThresholds } from "../../../examples/globe/geographic-focus.mjs";
 import { orthographicViewCone } from "../../../examples/globe/cull.mjs";
 import {
   createGlobeInteraction,
@@ -143,6 +143,11 @@ export function mountGlobe(root) {
     new Worker(new URL("../../../examples/globe/source-worker.mjs", import.meta.url), { type: "module" }),
   );
   const focusResolver = createGeographicFocus(d3.geoContains);
+  const SUBDIVISION_KEY = "quadstream-globe-subdivision-thresholds";
+  let thresholds = normalizeSubdivisionThresholds();
+  try {
+    thresholds = normalizeSubdivisionThresholds(JSON.parse(localStorage.getItem(SUBDIVISION_KEY) ?? "{}"));
+  } catch { /* storage is optional */ }
   const FOCUS_KEY = "quadstream-globe-focused-subdivisions";
   const focusControl = $("focused-subdivisions");
   try {
@@ -156,7 +161,7 @@ export function mountGlobe(root) {
   function resolveFocus(view, enabled) {
     if (!focusControl.checked) return null;
     if (!enabled) return {};
-    const resolved = focusResolver.resolve(view);
+    const resolved = focusResolver.resolve(view, thresholds);
     if (resolved.country === "USA" && !stateIndexRequested && params.get("counties") !== "0") {
       stateIndexRequested = true;
       geometryCache.load(geometryAsset("us/states-10m.json")).then(({ data }) => {
@@ -359,6 +364,7 @@ export function mountGlobe(root) {
       lineStats: JSON.stringify(lineStats),
       regionalLayers: JSON.stringify(regional.status()),
       subdivisionFocus: JSON.stringify(focus),
+      subdivisionThresholds: JSON.stringify(thresholds),
       geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
     });
   }
@@ -461,6 +467,7 @@ export function mountGlobe(root) {
         overlays = regional.update(viewState, {
           enabled: regionalEnabled,
           focus,
+          thresholds,
           original: $("mode").value === "original",
           level: targetLevelForView(),
         });
@@ -791,6 +798,27 @@ export function mountGlobe(root) {
   }
   listen($("smooth"), "change", applyNav);
   listen($("show-quadtree"), "change", schedule);
+  function syncSubdivisionControls() {
+    for (const key of ["adm1", "adm2"]) {
+      const id = key + "-threshold";
+      $(id).value = String(thresholds[key]);
+      $(id + "-value").textContent = thresholds[key] + "×";
+    }
+    $("adm2-threshold").min = String(thresholds.adm1);
+  }
+  syncSubdivisionControls();
+  for (const key of ["adm1", "adm2"]) {
+    listen($(key + "-threshold"), "input", () => {
+      thresholds = normalizeSubdivisionThresholds({
+        ...thresholds, [key]: Number($(key + "-threshold").value),
+      });
+      syncSubdivisionControls();
+      try {
+        localStorage.setItem(SUBDIVISION_KEY, JSON.stringify(thresholds));
+      } catch { /* storage is optional */ }
+      schedule();
+    });
+  }
   listen(focusControl, "change", () => {
     try {
       localStorage.setItem(FOCUS_KEY, String(focusControl.checked));
