@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildQuadstream, buildQuadstreamAsync, buildSphericalQuadstreamAsync, exportPartitions, QuadstreamSession } from "../dist/index.js";
+
+const line = {type:"FeatureCollection",features:[{type:"Feature",id:"a",properties:{},geometry:{type:"LineString",coordinates:Array.from({length:4096},(_,i)=>[i/100, Math.sin(i/10)])}}]};
+const options = {maxLevel:20};
+test("cooperative planar build and query match the reference", async () => {
+  const sync = buildQuadstream(line,options);
+  const asyncDataset = await buildQuadstreamAsync(line,{...options,sliceMs:0,yieldTurn:async()=>{}});
+  assert.deepEqual(asyncDataset.topology,sync.topology);
+  assert.deepEqual(asyncDataset.quadtree,sync.quadtree);
+  for (const level of [0,5.5,19]) assert.deepEqual(await asyncDataset.queryAsync({level,sliceMs:0,yieldTurn:async()=>{}}),sync.query({level}));
+});
+test("planar and spherical queries can abort inside a single large feature", async () => {
+  for (const dataset of [await buildQuadstreamAsync(line),await buildSphericalQuadstreamAsync(line)]) {
+    const controller = new AbortController();
+    let turns = 0;
+    await assert.rejects(dataset.queryAsync({level:19,signal:controller.signal,sliceMs:0,yieldTurn:()=>new Promise(resolve=>setTimeout(()=>{if (++turns === 3) controller.abort(); resolve();},0))}),{name:"AbortError"});
+    assert.equal(turns,3);
+    assert.deepEqual(await dataset.queryAsync({level:19}),dataset.query({level:19}));
+  }
+});
+test("cooperative partition query is a stable snapshot during concurrent ingestion",async()=>{
+  const dataset=await buildQuadstreamAsync(line);
+  const bundle=exportPartitions(dataset,{fileDepth:2});
+  const session=new QuadstreamSession(bundle.manifest);
+  const before=session.query({level:19});
+  let yielded=false;
+  const observed=await session.queryAsync({level:19,sliceMs:0,yieldTurn:async()=>{
+    if (!yielded) { yielded=true; for(const [key,bytes] of bundle.partitions) session.load(key,bytes); }
+  }});
+  assert.ok(yielded);
+  assert.deepEqual(observed,before);
+  assert.deepEqual(await session.queryAsync({level:19}),session.query({level:19}));
+  assert.equal(session.query({level:19}).complete,true);
+});

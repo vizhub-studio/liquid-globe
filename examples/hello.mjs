@@ -1,5 +1,5 @@
 import {
-  buildQuadstream,
+  buildQuadstreamAsync,
   exportPartitions,
   QuadstreamSession,
 } from "../dist/index.js";
@@ -43,11 +43,11 @@ const input = {
     },
   ],
 };
-const dataset = buildQuadstream(input, { maxLevel: 12 });
+const dataset = await buildQuadstreamAsync(input, { maxLevel: 12 });
 const { manifest, partitions } = exportPartitions(dataset, { fileDepth: 3 });
 const session = new QuadstreamSession(manifest);
 for (const [key, bytes] of partitions) session.load(key, bytes);
-const result = session.query({ level: 11, bounds: [0, 0, 20, 10] });
+const result = await session.queryAsync({ level: 11, bounds: [0, 0, 20, 10] });
 if (!result.complete || result.geojson.features.length !== 2)
   throw new Error("Progressive reconstruction failed");
 console.log(

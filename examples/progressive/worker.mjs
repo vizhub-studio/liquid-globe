@@ -1,5 +1,5 @@
 import {
-  buildQuadstream,
+  buildQuadstreamAsync,
   exportPartitions,
   QuadstreamSession,
   QuadstreamLoader,
@@ -9,11 +9,12 @@ import {
 } from "../../dist/index.js";
 import { schematic } from "./fixture.mjs";
 let engine,
-  generation = 0;
+  generation = 0, initController;
 self.onmessage = async ({ data }) => {
   const { type, id } = data;
   if (type === "cancel") {
     generation++;
+    initController?.abort();
     engine?.cancel();
     return;
   }
@@ -21,6 +22,9 @@ self.onmessage = async ({ data }) => {
     generation++;
     engine?.cancel();
     engine = undefined;
+    const controller = new AbortController();
+    initController = controller;
+    const token = generation;
     try {
       const input =
         data.source === undefined
@@ -29,9 +33,10 @@ self.onmessage = async ({ data }) => {
             ? importTopoJSON(data.source)
             : importGeoJSON(data.source);
       const bundle = exportPartitions(
-        buildQuadstream(input, { maxLevel: 16 }),
+        await buildQuadstreamAsync(input, { maxLevel: 16, signal: controller.signal }),
         { fileDepth: 2 },
       );
+      if (token !== generation) return;
       const fetcher = (key, { signal }) =>
         new Promise((resolve, reject) => {
           if (signal.aborted) {
@@ -62,7 +67,9 @@ self.onmessage = async ({ data }) => {
         partitions: bundle.partitions.size,
       });
     } catch (error) {
-      self.postMessage({ type: "error", id, message: error.message });
+      if (token === generation) self.postMessage({ type: "error", id, message: error.message });
+    } finally {
+      if (initController === controller) initController = undefined;
     }
     return;
   }

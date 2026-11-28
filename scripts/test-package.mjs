@@ -79,20 +79,20 @@ try {
 import assert from 'node:assert/strict';
 `.replace("import assert from 'node:assert/strict';", "") +
       `
-import { buildQuadstream, buildSphericalQuadstream, exportPartitions,
+import { buildQuadstreamAsync, buildSphericalQuadstreamAsync, exportPartitions,
   QuadstreamSession, QuadstreamLoader, fetchFromBundle, clipWindow, clipToWindow, filterSphericalFeatures } from '@vizhub/quadstream';
 import type { FeatureCollection, QueryResult } from '@vizhub/quadstream';
 const source: FeatureCollection = {type:'FeatureCollection', features:[
   {type:'Feature', id:'line', properties:{}, geometry:{type:'LineString',
     coordinates:[[0,0],[1,1],[2,2]]}}
 ]};
-const planar: QueryResult = buildQuadstream(source, {maxLevel:8}).query({level:7});
+const planar: QueryResult = await (await buildQuadstreamAsync(source, {maxLevel:8})).queryAsync({level:7});
 if (planar.geojson.features.length !== 1) throw new Error('planar query failed');
-const bundle = exportPartitions(buildQuadstream(source, {maxLevel:8}), {fileDepth:2});
+const bundle = exportPartitions(await buildQuadstreamAsync(source, {maxLevel:8}), {fileDepth:2});
 const session = new QuadstreamSession(bundle.manifest);
 const result = await new QuadstreamLoader(session, fetchFromBundle(bundle)).loadLatest({level:7});
 if (!result.complete || result.geojson.features.length !== 1) throw new Error('partition query failed');
-const spherical: QueryResult = buildSphericalQuadstream(source, {maxLevel:8}).query({level:7});
+const spherical: QueryResult = await (await buildSphericalQuadstreamAsync(source, {maxLevel:8})).queryAsync({level:7});
 if (spherical.geojson.features.length !== 1) throw new Error('spherical query failed');
 const polygon: FeatureCollection = {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-2,-2],[-2,2],[2,2],[2,-2],[-2,-2]]]}}]};
 const window = clipWindow(1,0,0,0.2);

@@ -1,5 +1,5 @@
 import "../../node_modules/topojson-client/dist/topojson-client.min.js";
-import { buildSphericalQuadstream, canonicalLonLat } from "../../dist/index.js";
+import { buildSphericalQuadstreamAsync, canonicalLonLat } from "../../dist/index.js";
 import { internalBoundaryMesh } from "./regional-geometry.mjs";
 
 import { createRegionalFrameCache } from "./geometry-cache.mjs";
@@ -57,7 +57,7 @@ self.onmessage = async ({ data }) => {
           properties: {},
           geometry: { type: "LineString", coordinates },
         }));
-      engine = buildSphericalQuadstream(
+      engine = await buildSphericalQuadstreamAsync(
         { type: "FeatureCollection", features },
         { maxLevel: 20 },
       );
@@ -74,7 +74,7 @@ self.onmessage = async ({ data }) => {
         return;
       }
       if (!engine) throw new Error("Regional Quadstream engine unavailable");
-      const frame = engine.query({ level: data.level });
+      const frame = await engine.queryAsync({ level: data.level });
       if (!frame.valid)
         throw new Error("Invalid simplified regional boundaries");
       const result = {
