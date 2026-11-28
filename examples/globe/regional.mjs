@@ -310,17 +310,17 @@ export function createRegionalLayers({
       eligibleLayers: layers.filter((layer) => layer.active).length,
       queuedLayers: layers.filter((layer) => layer.active && !layer.worker &&
         layer.phase !== "error" && layer.target !== layer.rendered).length,
-      renderedLayers: layers.filter((layer) => layer.active && layer.frame &&
-        layer.rendered <= layer.target).length,
+      renderedLayers: layers.filter((layer) => layer.active && layer.frame).length,
       failedLayers: layers.filter((layer) => layer.active && layer.phase === "error").length,
     }),
-    // Only indicate missing drawable children, not refinements of visible frames.
+    // Only indicate datasets with no drawable frame yet; a visible frame being
+    // refined, including a coarsening on zoom-out, is not a loading parent.
     loadingParents: () => {
       const parents = new Map();
       for (const layer of layers) {
         if (!layer.active || layer.phase === "error" ||
             layer.target === layer.rendered ||
-            (layer.frame && layer.rendered <= layer.target)) continue;
+            layer.frame) continue;
         const { country, stateId } = layer.config;
         if (!country) continue;
         const parent = { country, ...(stateId ? { stateId } : {}) };
@@ -411,7 +411,9 @@ export function createRegionalLayers({
           query(layer);
         }
         const geometry = layer.frame;
-        if (geometry && layer.rendered <= layer.target)
+        // Draw the current frame even while a coarser level is loading, so
+        // zoom-out never blanks visible boundaries.
+        if (geometry)
           overlays.push({
             geometry, color: config.color, width: config.width,
             quadtree: layer.quadtree, quadtreeLevel: layer.rendered,

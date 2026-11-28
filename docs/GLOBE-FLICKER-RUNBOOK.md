@@ -85,7 +85,9 @@ In Settings > Rendering > Geometry choose Original. Keep the same atlas and clip
 
 ### 6. Hold the Quadstream LOD constant
 
-Stay in Quadstream geometry mode. Temporarily replace the body of `targetLevelForView()` in runtime.mjs with `return 4.2;` (the existing minimum automatic LOD). Reload and wait for readiness before interacting. For a more representative follow-up try a constant level matching the zoom region where the glitch was observed. **Interpretation:** Improvement suggests changing LOD requests, reconstruction, or publication timing. Fixed LOD also affects geometry complexity and regional layer thresholds; experiment 7 helps separate those factors.
+This is implemented behind `?lod=4.2` in the React app: load `<Vite URL>/?lod=4.2` to pin the automatic LOD to a constant, or use any level in `[4.2, 19]`. No source edit is required for the trial; the description below documents the equivalent patch. Reload and wait for readiness before interacting. For a more representative follow-up, pin the constant level matching the zoom region where the glitch was observed.
+
+Stay in Quadstream geometry mode. Temporarily replace the body of `targetLevelForView()` in runtime.mjs with `return 4.2;` (the existing minimum automatic LOD). **Interpretation:** Improvement suggests changing LOD requests, reconstruction, or publication timing. Fixed LOD also affects geometry complexity and regional layer thresholds; experiment 7 helps separate those factors.
 
 ### 7. Disable regional overlay rendering and loading
 

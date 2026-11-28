@@ -10,6 +10,7 @@ import {
 import { createCamera } from "../../../examples/globe/physics.mjs";
 import {
   MIN_AUTO_LEVEL,
+  MAX_LEVEL,
   levelForZoom,
   createLatestGeometry,
 } from "../../../examples/globe/lod.mjs";
@@ -363,6 +364,7 @@ export function mountGlobe(root) {
       quadtreeStats: JSON.stringify(qt ?? null),
       lineStats: JSON.stringify(lineStats),
       regionalLayers: JSON.stringify(regional.status()),
+      loadingParents: JSON.stringify(loadingParents),
       subdivisionFocus: JSON.stringify(focus),
       subdivisionThresholds: JSON.stringify(thresholds),
       geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
@@ -511,6 +513,13 @@ export function mountGlobe(root) {
     }
   }
   function targetLevelForView() {
+    // ?lod=4.2 pins the automatic LOD to a constant, for the "Hold the
+    // Quadstream LOD constant" flicker experiment. Default follows the view.
+    if (params.has("lod")) {
+      const pinned = Number(params.get("lod"));
+      if (Number.isFinite(pinned))
+        return Math.max(MIN_AUTO_LEVEL, Math.min(MAX_LEVEL, pinned));
+    }
     const targetLevel = Number($("level").value),
       zoomRatio = state.initialScale > 0 ? state.scale / state.initialScale : 1;
     return levelForZoom(targetLevel, zoomRatio);
