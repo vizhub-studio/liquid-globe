@@ -1,10 +1,10 @@
-# Quadstream Globe (React/Vite migration)
+# Quadstream Globe
 
-Parallel implementation only; the root library and legacy globe remain authoritative.
-The migration plan is [here](../plans/REACT_VITE_DEMO.md).
+The React/Vite globe is the published demo. The root library is renderer-independent; the legacy globe remains available for parity tests.
+See the [migration plan](../plans/REACT_VITE_DEMO.md) for historical context.
 
 Use Node 26 for the app (the library retains its own Node support).
-Install and build the root package first (`npm --prefix .. ci` and `npm --prefix .. run build` from this directory), then run `npm ci` in this directory. The app uses the root-pinned D3, TopoJSON, atlas data, and compiled geometry library.
+Install and build the root package first (`npm --prefix .. ci` and `npm --prefix .. run build` from this directory), then run `npm ci` in this directory. The app uses the root-pinned D3, TopoJSON and compiled geometry library. Geometry is loaded from version-pinned CDN sources and cached.
 
 - `npm run dev` — isolated Vite development server.
 - `npm run check` — typecheck, lint, and unit tests with Node coverage.
@@ -14,8 +14,7 @@ Install and build the root package first (`npm --prefix .. ci` and `npm --prefix
   Install Chromium and WebKit via `npx playwright install` if not already available.
 
 The dedicated workflow uses Node 26 and the matching Playwright browser image.
-During the one-time lockfile bootstrap it publishes the generated app lockfile;
-commit that exact file before merging, then installs use npm ci.
+Install dependencies from the committed lockfiles using `npm ci`.
 
 ## Baseline methodology
 
@@ -31,11 +30,11 @@ browser build, hardware, fixtures, camera trace, viewport and fonts; retain
 raw timings and repeat runs to measure noise. Add instrumentation for actual
 frame time, input-to-frame latency, idle draws, worker and memory metrics, and
 label-off/on comparisons before asserting the plan's proposed thresholds.
-The React app now mounts the legacy globe algorithms through a lifecycle adapter and uses ESM imports and Vite module workers. Both apps register the same 25 browser scenarios from `test/browser/globe-suite.mjs`; the Vite suite tests the production build under `/migration/` in Chromium and WebKit. The legacy entry point and core runtime are unchanged. City labels, full comparative benchmarks, and promotion remain subsequent phases. The regional catalog currently contains no international records; the app retains catalog support and US layers.
+The React app now mounts the legacy globe algorithms through a lifecycle adapter and uses ESM imports and Vite module workers. Both apps register the same 25 browser scenarios from `test/browser/globe-suite.mjs`; the Vite suite tests the production build under `/migration/` in Chromium and WebKit. The legacy entry point and core runtime are unchanged. The published globe includes international ADM1 and US state/county layers. Eligible boundaries use Quadstream reconstruction; the legacy comparison and browser parity suite remain available. City labels and full comparative benchmarks are separate work.
 
 ## GitHub Pages deployment
 
-The public React globe is intended to be hosted at
+The public React globe is hosted at
 <https://vizhub-studio.github.io/quadstream/>. In the repository's Settings →
 Pages, select GitHub Actions as the publishing source (one-time setup).
 The `globe-pages.yml` workflow builds the root library and this app using the
