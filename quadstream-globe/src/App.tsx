@@ -97,6 +97,14 @@ export default function App() {
               <input id="show-quadtree" type="checkbox" /> Show quadtree
             </label>
             <label>
+              Quadtree blend mode
+              <select id="quadtree-blend-mode" defaultValue="source-over">
+                <option value="source-over">Normal</option>
+                <option value="overlay">Overlay</option>
+                <option value="lighten">Lighten</option>
+              </select>
+            </label>
+            <label>
               <input id="focused-subdivisions" type="checkbox" defaultChecked /> Focused subdivisions
             </label>
             <div className="lod-row">

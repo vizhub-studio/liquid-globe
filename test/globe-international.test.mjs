@@ -7,6 +7,28 @@ import {
   regionalQuadtreeColor,
 } from "../examples/globe/regional.mjs";
 
+test("regional quadtree palette is stable, bright and has twelve distinct colors", () => {
+  const ids = Array.from({ length: 26 * 26 }, (_, i) =>
+    "a" + String.fromCharCode(97 + Math.floor(i / 26), 97 + (i % 26)) + "-adm1",
+  );
+  const colors = ids.map(regionalQuadtreeColor);
+  assert.deepEqual(ids.map(regionalQuadtreeColor), colors);
+  const palette = new Set(colors);
+  assert.equal(palette.size, 12);
+  const luminance = (hex) => {
+    const channels = hex.slice(1).match(/../g).map((s) => parseInt(s, 16) / 255);
+    return channels.reduce((sum, c, i) =>
+      sum + [0.2126, 0.7152, 0.0722][i] *
+        (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4), 0);
+  };
+  for (const color of palette) {
+    assert.match(color, /^#[0-9a-f]{6}$/);
+    assert.notEqual(color, "#ffff00");
+    assert.ok(Math.abs(luminance(color) - 0.78) < 0.005, color);
+    assert.ok(luminance(color) >= luminance("#00f5ff"), color);
+  }
+});
+
 const record = (iso, level = "ADM1", cx = 1) => {
   const id = iso.toLowerCase() + "-" + level.toLowerCase();
   return {

@@ -485,6 +485,7 @@ export function mountGlobe(root) {
           // Cheap path (no glow) while the camera is moving or being driven.
           interacting: state.interacting || moving,
           showQuadtree: $("show-quadtree").checked,
+          quadtreeBlendMode: $("quadtree-blend-mode").value,
           quadtreeLevel:
             $("mode").value === "original"
               ? Number.MAX_SAFE_INTEGER
@@ -798,6 +799,7 @@ export function mountGlobe(root) {
   }
   listen($("smooth"), "change", applyNav);
   listen($("show-quadtree"), "change", schedule);
+  listen($("quadtree-blend-mode"), "change", schedule);
   function syncSubdivisionControls() {
     $("adm2-threshold").min = String(thresholds.adm1);
     for (const key of ["adm1", "adm2"]) {
