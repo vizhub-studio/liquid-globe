@@ -10,12 +10,19 @@ function createMockCtx() {
     stroke: 0,
     createRadialGradient: 0,
   };
+  const stack = [];
   const ctx = {
     counts,
+    globalCompositeOperation: "source-over",
+    strokes: [],
     setTransform() {},
     clearRect() {},
-    save() {},
-    restore() {},
+    save() {
+      stack.push(this.globalCompositeOperation);
+    },
+    restore() {
+      this.globalCompositeOperation = stack.pop();
+    },
     beginPath() {
       counts.beginPath += 1;
     },
@@ -27,6 +34,7 @@ function createMockCtx() {
     },
     stroke() {
       counts.stroke += 1;
+      this.strokes.push(this.globalCompositeOperation);
     },
     createRadialGradient() {
       counts.createRadialGradient += 1;
@@ -102,6 +110,54 @@ describe("createGlobeRenderer", () => {
       assert.equal(ctx.counts.beginPath, 2);
       assert.equal(ctx.counts.fill, 1);
       assert.equal(ctx.counts.stroke, 2);
+    }
+  });
+
+  it("applies quadtree blend modes only to incremental strokes", () => {
+    const oldRequest = globalThis.requestAnimationFrame;
+    const oldCancel = globalThis.cancelAnimationFrame;
+    const frames = new Map();
+    let nextId = 0;
+    globalThis.requestAnimationFrame = (fn) => {
+      frames.set(++nextId, fn);
+      return nextId;
+    };
+    globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+    try {
+      const ctx = createMockCtx();
+      const render = createGlobeRenderer(d3, ctx);
+      const cells = [{ face: "+X", level: 1, i: 0, j: 0 }];
+      for (const [mode, expected] of [
+        [undefined, "source-over"],
+        ["overlay", "overlay"],
+        ["lighten", "lighten"],
+        ["source-over", "source-over"],
+        ["invalid", "source-over"],
+      ]) {
+        ctx.strokes.length = 0;
+        render(
+          makeState({ showQuadtree: true, quadtreeBlendMode: mode }),
+          makePolygonFeatures(1),
+          undefined,
+          cells,
+        );
+        assert.ok(ctx.strokes.every((stroke) => stroke === "source-over"));
+        const baseCount = ctx.strokes.length;
+        for (let i = 0; frames.size && i < 100; i++) {
+          const [id, fn] = frames.entries().next().value;
+          frames.delete(id);
+          fn();
+        }
+        assert.equal(frames.size, 0);
+        assert.ok(ctx.strokes.length > baseCount);
+        assert.ok(ctx.strokes.slice(baseCount).every((stroke) => stroke === expected));
+        assert.equal(ctx.globalCompositeOperation, "source-over");
+      }
+    } finally {
+      if (oldRequest === undefined) delete globalThis.requestAnimationFrame;
+      else globalThis.requestAnimationFrame = oldRequest;
+      if (oldCancel === undefined) delete globalThis.cancelAnimationFrame;
+      else globalThis.cancelAnimationFrame = oldCancel;
     }
   });
 

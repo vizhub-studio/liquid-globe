@@ -4,12 +4,17 @@ import { improvesLod } from "./lod.mjs";
 import { copyLines, lineTransfers, unpackLines, unpackCells } from "./regional-wire.mjs";
 import { createWeightedCache, estimateGeometryBytes, MiB } from "./geometry-cache.mjs";
 
-// Stable by dataset identity; reserve yellow for the world tree.
+// Stable by dataset identity; reserve pure yellow for the world tree.
+// Fixed bright hues with sRGB relative luminance near 0.78 (above the old cyan).
+const regionalQuadtreePalette = [
+  "#ffdddd", "#ffdfc7", "#ffe38d", "#95ff00",
+  "#82ff82", "#69ffb4", "#00fefe", "#c9e9ff",
+  "#dee4fe", "#ecdfff", "#ffd9ff", "#ffdbed",
+];
 export function regionalQuadtreeColor(id) {
-  const palette = ["#00ff45", "#2693ff", "#ff25b7", "#00f5ff", "#ff791f", "#bc55ff"];
   let hash = 0;
   for (const char of id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  return palette[hash % palette.length];
+  return regionalQuadtreePalette[hash % regionalQuadtreePalette.length];
 }
 
 const cap = (lon, lat, radius) => {

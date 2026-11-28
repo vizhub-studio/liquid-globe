@@ -205,6 +205,9 @@ export function createGlobeRenderer(
       if (visible) drawShape(visible, false, true);
     }
     if (state.showQuadtree && !interacting) {
+      const blendMode = ["overlay", "lighten"].includes(state.quadtreeBlendMode)
+        ? state.quadtreeBlendMode
+        : "source-over";
       const trees = [
         { cells: quadtree, level: state.quadtreeLevel ?? Infinity, color: "yellow" },
         ...overlays.map((overlay) => ({
@@ -271,6 +274,7 @@ export function createGlobeRenderer(
               if (!drawing) {
                 ctx.save();
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                ctx.globalCompositeOperation = blendMode;
                 ctx.globalAlpha = tree.color === "yellow" ? 0.2 : 0.65;
                 ctx.strokeStyle = tree.color;
                 ctx.lineWidth = 0.5;

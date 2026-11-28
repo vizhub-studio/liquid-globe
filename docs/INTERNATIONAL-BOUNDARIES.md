@@ -141,7 +141,12 @@ detail level. A failed layer is reported in diagnostics and may be retried
 after leaving and re-entering the activation region.
 
 The quadtree overlay retains yellow for the world tree and assigns stable
-bright categorical colors to each regional dataset, without a legend.
+twelve bright categorical colors to regional datasets using a stable ID hash.
+The regional palette has sRGB relative luminance near 0.78, above the
+previous cyan (about 0.725); pure world yellow remains brighter. The Vite
+Rendering settings offer Normal (source-over, default), Overlay and Lighten
+for the quadtree strokes only. Changing the mode redraws without rebuilding
+geometry. The existing world and regional stroke opacities are unchanged.
 Each tree uses its own rendered detail level and shares the existing
 viewport culling and incremental drawing budget. Colors can repeat for
 different datasets; coincident cells are deduplicated within each tree.
