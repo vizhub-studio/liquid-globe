@@ -134,7 +134,7 @@ interface Index {
 
 // Geometry frames are immutable. Weak keys permit eviction with the LOD cache.
 // Only camera-independent vectors and cap trees persist across view changes.
-export function createSphericalLineClipper() {
+export function createSphericalLineClipper({ preserveSegments = false } = {}) {
   const indexes = new WeakMap<LineGeometry, Index>();
   return (geometry: LineGeometry, cone: SphericalViewCone): SphericalLineResult => {
     let index = indexes.get(geometry);
@@ -195,6 +195,12 @@ export function createSphericalLineClipper() {
           if (!interval) {
             stats.rejectedSegments++;
             current = undefined;
+            continue;
+          }
+          // Rendering consumers need the original endpoints: changing them
+          // changes D3's adaptive resampling and the rasterized stroke.
+          if (preserveSegments) {
+            append([points[i]!, points[i + 1]!]);
             continue;
           }
           const { start, end, length, tangent } = interval;
