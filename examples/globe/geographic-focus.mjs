@@ -79,3 +79,45 @@ export function focusedLayerEligible(config, focus) {
   return config.adminLevel === 1 ||
     (config.adminLevel === 2 && Boolean(config.stateId) && config.stateId === focus.state);
 }
+
+// Coverage is about the configured source, not whether a country has real-world
+// subdivisions. Only a successfully loaded inventory can establish absence.
+export function createSubdivisionAvailability({ internationalEnabled = true } = {}) {
+  let countries = new Set(["USA"]);
+  let complete = false;
+  return {
+    setCountries(codes) {
+      countries = new Set(["USA", ...codes]);
+      complete = true;
+    },
+    countries: () => countries,
+    status(country) {
+      if (!country) return "unknown";
+      if (countries.has(country)) return "available";
+      return internationalEnabled && complete ? "unavailable" : "unknown";
+    },
+  };
+}
+
+// Timing belongs to the current focus, not to a global animation clock.
+export function createUnavailableSubdivisionCue() {
+  let country, started = 0;
+  return {
+    update(focus, availability, time, reducedMotion = false) {
+      const next = focus?.country && !focus.state &&
+        availability.status(focus.country) === "unavailable"
+        ? focus.country : undefined;
+      if (next !== country) {
+        country = next;
+        started = time;
+      }
+      if (!country) return null;
+      const elapsed = Math.max(0, time - started);
+      const pending = elapsed < 1000;
+      const alpha = pending
+        ? (reducedMotion ? 0.045 : elapsed < 500 ? 0.03 : -0.03)
+        : -0.08;
+      return { country, alpha, pending };
+    },
+  };
+}
