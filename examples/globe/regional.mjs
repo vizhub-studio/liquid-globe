@@ -307,6 +307,20 @@ export function createRegionalLayers({
         layer.rendered <= layer.target).length,
       failedLayers: layers.filter((layer) => layer.active && layer.phase === "error").length,
     }),
+    // Only indicate missing drawable children, not refinements of visible frames.
+    loadingParents: () => {
+      const parents = new Map();
+      for (const layer of layers) {
+        if (!layer.active || layer.phase === "error" ||
+            layer.target === layer.rendered ||
+            (layer.frame && layer.rendered <= layer.target)) continue;
+        const { country, stateId } = layer.config;
+        if (!country) continue;
+        const parent = { country, ...(stateId ? { stateId } : {}) };
+        parents.set(country + ":" + (stateId ?? ""), parent);
+      }
+      return [...parents.values()];
+    },
     status: () =>
       layers.map(({ config, active, phase, error, warning, rendered, worker }) => ({
         id: config.id,

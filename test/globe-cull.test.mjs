@@ -11,7 +11,7 @@ import {
   filterVisibleFeatures,
 } from "../examples/globe/cull.mjs";
 import { decodeCountries } from "../examples/globe/geometry.mjs";
-import { createGlobeRenderer } from "../examples/globe/map.mjs";
+import { createGlobeRenderer, subdivisionPulseAlpha } from "../examples/globe/map.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -164,4 +164,26 @@ test("createGlobeRenderer skips off-screen land draw calls when cull is true", (
   createGlobeRenderer(d3, ctxOn, { cull: true })(state, fc);
   // Only ocean sphere is filled; farFeature on back hemisphere is culled.
   assert.equal(ctxOn.calls.filter((c) => c === "fill").length, 1);
+});
+
+
+test("parent highlight affects only the matching country and has a reduced-motion cue", () => {
+  const ctx = makeMockCtx();
+  const render = createGlobeRenderer(d3, ctx);
+  const polygon = { type: "Polygon", coordinates: [[[-5, -5], [-5, 5], [5, 5], [5, -5], [-5, -5]]] };
+  const fc = { type: "FeatureCollection", features: [
+    { type: "Feature", id: "124", properties: {}, geometry: polygon },
+    { type: "Feature", id: "840", properties: {}, geometry: polygon },
+  ] };
+  const state = { width: 800, height: 600, rotation: [0, 0, 0],
+    scale: 250, translation: [400, 300], loadingParents: [{ country: "CAN" }],
+    loadingPulseAlpha: subdivisionPulseAlpha(500) };
+  render(state, fc);
+  assert.equal(ctx.calls.filter((c) => c === "fill").length, 3);
+  ctx.calls.length = 0;
+  render({ ...state, loadingParents: [] }, fc);
+  assert.equal(ctx.calls.filter((c) => c === "fill").length, 2);
+  assert.ok(subdivisionPulseAlpha(500) > 0);
+  assert.ok(subdivisionPulseAlpha(1500) < 0);
+  assert.equal(subdivisionPulseAlpha(500, true), subdivisionPulseAlpha(1500, true));
 });

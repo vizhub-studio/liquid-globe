@@ -275,3 +275,42 @@ test("failed regional processing never exposes original geometry", () => {
   assert.equal(layers.cacheStats().failedLayers, 1);
   layers.reset();
 });
+
+
+test("Canada loading parent follows queue, worker, first frame, cache and failure", () => {
+  const workers = [];
+  const layers = createRegionalLayers({
+    configs: regionalConfig({ catalog: [record("CAN"), record("BRA")] })
+      .filter((config) => config.international),
+    maxInternationalWorkers: 1,
+    createWorker: () => {
+      const worker = { sent: [], postMessage(m) { this.sent.push(m); }, terminate() {} };
+      workers.push(worker);
+      return worker;
+    },
+  });
+  const view = { initialScale: 100, scale: 600, width: 200, height: 200,
+    rotation: [0, 0, 0] };
+  const options = { enabled: true, level: 6 };
+  const countries = () => layers.loadingParents().map((p) => p.country).sort();
+  layers.update(view, options);
+  assert.deepEqual(countries(), ["BRA", "CAN"]);
+  assert.equal(workers.length, 1);
+  const raw = { type: "MultiLineString", coordinates: [[[0, 0], [1, 1]]] };
+  const first = workers[0];
+  const country = first.sent[0].config.country;
+  first.onmessage({ data: { type: "ready", original: raw } });
+  assert.ok(countries().includes(country));
+  first.onmessage({ data: { type: "frame", level: 9, geometry: raw } });
+  assert.ok(!countries().includes(country));
+  layers.update(view, options);
+  assert.equal(workers.length, 2);
+  workers[1].onmessage({ data: { error: "network failed" } });
+  assert.deepEqual(countries(), []);
+  layers.update(view, { ...options, level: 7 });
+  assert.deepEqual(countries(), []); // Existing coarse frame remains visible.
+  layers.update(view, { ...options, enabled: false });
+  assert.deepEqual(countries(), []);
+  layers.reset();
+  assert.deepEqual(countries(), []);
+});

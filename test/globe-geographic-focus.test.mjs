@@ -61,3 +61,30 @@ test("scoped county mesh is a strict subset of nationwide county geometry", asyn
     assert.ok(lon >= -107 && lon <= -93 && lat >= 25 && lat <= 37);
   }
 });
+
+
+test("focused Canada and Texas expose the correct missing parent", () => {
+  const workers = [];
+  const configs = regionalConfig();
+  configs.push({ ...configs[0], id: "can-adm1", country: "CAN", international: true });
+  const scheduler = createRegionalLayers({ configs, createWorker: () => {
+    const worker = { messages: [], postMessage(m) { this.messages.push(m); }, terminate() {} };
+    workers.push(worker);
+    return worker;
+  } });
+  const opts = { enabled: true, level: 5 };
+  scheduler.update(view(-100, 55, 8), { ...opts, focus: { country: "CAN" } });
+  assert.deepEqual(scheduler.loadingParents(), [{ country: "CAN" }]);
+  const canada = workers[0];
+  const mesh = { type: "MultiLineString", coordinates: [[[-100, 55], [-99, 55]]] };
+  canada.onmessage({ data: { type: "ready", original: mesh } });
+  assert.deepEqual(scheduler.loadingParents(), [{ country: "CAN" }]);
+  canada.onmessage({ data: { type: "frame", level: 8, geometry: mesh } });
+  assert.deepEqual(scheduler.loadingParents(), []);
+  assert.equal(scheduler.update(view(-100, 55, 8), { ...opts, focus: { country: "CAN" } }).length, 1);
+  scheduler.update(view(-99, 31, 8), { ...opts, focus: { country: "USA", state: "48" } });
+  assert.ok(scheduler.loadingParents().some((p) => p.country === "USA" && p.stateId === "48"));
+  assert.ok(scheduler.loadingParents().every((p) => p.country !== "CAN"));
+  scheduler.reset();
+  assert.deepEqual(scheduler.loadingParents(), []);
+});
