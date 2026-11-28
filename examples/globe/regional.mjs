@@ -1,6 +1,7 @@
 import { isCapVisible, lonLatToVec, orthographicViewCone } from "./cull.mjs";
 import { focusedLayerEligible } from "./geographic-focus.mjs";
 import { improvesLod } from "./lod.mjs";
+import { copyLines, lineTransfers, unpackLines, unpackCells } from "./regional-wire.mjs";
 import { createWeightedCache, estimateGeometryBytes, MiB } from "./geometry-cache.mjs";
 
 // Stable by dataset identity; reserve yellow for the world tree.
@@ -131,7 +132,7 @@ export function createRegionalLayers({
   maxInternationalWorkers = 6,
   maxWarmInternationalWorkers = 6,
   maxPreparedBytes = 256 * MiB,
-  loadGeometry,
+  connectSource,
 }) {
   if (!Number.isInteger(maxInternationalWorkers) || maxInternationalWorkers < 1)
     throw new Error("Invalid worker limit");
@@ -186,23 +187,23 @@ export function createRegionalLayers({
           return;
         }
         if (data.type === "ready") {
-          layer.original = data.original;
+          layer.original = data.originalPacked ?? data.original;
           if (data.warning) {
             fail(layer, data.warning);
             return;
           }
           layer.phase = "ready";
-          layer.quadtree = data.quadtree ?? [];
+          layer.quadtree = data.cells ? unpackCells(data.cells) : (data.quadtree ?? []);
           builds++;
         } else if (data.type === "frame") {
           layer.busy = false;
-          if (data.warning || !data.geometry) {
+          if (data.warning || (!data.geometry && !data.geometryPacked)) {
             fail(layer, data.warning ?? "Missing validated regional geometry");
             return;
           }
           if (improvesLod(data.level, layer.rendered, layer.target)) {
             layer.rendered = data.level;
-            layer.frame = data.geometry;
+            layer.frame = data.geometryPacked ? unpackLines(data.geometryPacked) : data.geometry;
             layer.phase = "ready";
           }
         }
@@ -214,19 +215,24 @@ export function createRegionalLayers({
           fail(layer, event.message || "Regional worker failed");
       };
       const cached = layer.original ? layer : restore(layer);
-      const send = (data) => {
-        if (layer.worker !== worker) return;
-        worker.postMessage({ type: "init", config: layer.config, ...data });
+      const send = (data, transfers = []) => {
+        worker.postMessage({ type: "init", config: layer.config, ...data }, transfers);
       };
-      if (cached?.original) send({ original: cached.original });
-      else if (loadGeometry)
-        Promise.resolve()
-          .then(() => loadGeometry(layer.config.url))
-          .then((topology) => send({ topology }))
-          .catch((error) => {
-            if (layer.worker === worker) fail(layer, error);
-          });
-      else send({});
+      if (cached?.original?.coords) {
+        const originalPacked = copyLines(cached.original);
+        send({ originalPacked }, lineTransfers(originalPacked));
+      } else if (cached?.original) send({ original: cached.original });
+      else if (connectSource) {
+        const sourcePort = connectSource(layer.config.url, (error) => {
+          if (layer.worker === worker) fail(layer, error);
+        });
+        try {
+          send({ sourcePort }, [sourcePort]);
+        } catch (error) {
+          sourcePort.close();
+          throw error;
+        }
+      } else send({});
     } catch (error) {
       fail(layer, error);
     }
@@ -255,7 +261,9 @@ export function createRegionalLayers({
         frame: layer.frame,
         rendered: layer.rendered,
         quadtree: layer.quadtree,
-      }, estimateGeometryBytes(layer.original) +
+      }, (layer.original.coords
+        ? layer.original.coords.byteLength + layer.original.offsets.byteLength
+        : estimateGeometryBytes(layer.original)) +
         estimateGeometryBytes(layer.frame) + (layer.quadtree?.length ?? 0) * 64);
     }
     if (retain && layer.worker) workerEvictions++;
