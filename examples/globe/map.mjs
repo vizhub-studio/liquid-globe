@@ -5,9 +5,10 @@ import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
 import { countryCode } from "./geographic-focus.mjs";
 
-// Signed alpha for a gentle light/dark overlay, with a static reduced-motion cue.
+// Alternate a subtle light/dark overlay every 500 ms; reduced motion stays static.
 export function subdivisionPulseAlpha(time, reducedMotion = false) {
-  return reducedMotion ? 0.045 : 0.04 * Math.sin((time * 2 * Math.PI) / 2000);
+  if (reducedMotion) return 0.045;
+  return Math.floor(time / 500) % 2 === 0 ? 0.03 : -0.03;
 }
 import {
   cellBoundary,
