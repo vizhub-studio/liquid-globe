@@ -1,5 +1,5 @@
 import { isCapVisible, lonLatToVec, orthographicViewCone } from "./cull.mjs";
-import { focusedLayerEligible } from "./geographic-focus.mjs";
+import { focusedLayerEligible, subdivisionExitThreshold } from "./geographic-focus.mjs";
 import { improvesLod } from "./lod.mjs";
 import { copyLines, lineTransfers, unpackLines, unpackCells } from "./regional-wire.mjs";
 import { createWeightedCache, estimateGeometryBytes, MiB } from "./geometry-cache.mjs";
@@ -120,10 +120,12 @@ export async function loadRegionalCatalog(fetcher = globalThis.fetch) {
   return catalog.records;
 }
 
-export function layerActive(config, state, active, cone = orthographicViewCone(state)) {
+export function layerActive(config, state, active, cone = orthographicViewCone(state), thresholds) {
   if (!(state.initialScale > 0)) return false;
   return (
-    state.scale / state.initialScale >= (active ? config.exit : config.enter) &&
+    state.scale / state.initialScale >= (thresholds && (config.adminLevel === 1 || config.adminLevel === 2)
+      ? (active ? subdivisionExitThreshold(config.adminLevel === 1 ? thresholds.adm1 : thresholds.adm2) : (config.adminLevel === 1 ? thresholds.adm1 : thresholds.adm2))
+      : (active ? config.exit : config.enter)) &&
     config.caps.some((c) => isCapVisible(c, cone))
   );
 }
@@ -336,7 +338,7 @@ export function createRegionalLayers({
         warning,
         rendered,
       })),
-    update(state, { enabled, level, focus = null }) {
+    update(state, { enabled, level, focus = null, thresholds }) {
       const overlays = [];
       if (enabled && focus?.country === "USA" && focus.state) {
         const template = layers.find((layer) => layer.config.id === "us-counties")?.config;
@@ -348,7 +350,7 @@ export function createRegionalLayers({
       const candidates = layers.filter((layer) => {
         layer.active =
           enabled && focusedLayerEligible(layer.config, focus) &&
-          layerActive(layer.config, state, layer.active, cone);
+          layerActive(layer.config, state, layer.active, cone, thresholds);
         return layer.active && layer.config.international;
       });
       const distance = (layer) =>

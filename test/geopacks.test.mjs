@@ -4,6 +4,7 @@ import {
   GEO_PACKS_BASE,
   GEO_PACKS_INVENTORY,
   geoPacksConfigs,
+  geoPacksAvailableCountries,
   geoPacksObject,
   loadGeoPacksConfigs,
 } from "../examples/globe/geopacks.mjs";
@@ -68,4 +69,31 @@ test("remote polygon collection must be unambiguous", () => {
   const object = { type: "GeometryCollection", geometries: [{ type: "Polygon" }] };
   assert.equal(geoPacksObject({ type: "Topology", objects: { regions: object } }), "regions");
   assert.throws(() => geoPacksObject({ type: "Topology", objects: { a: object, b: object } }), /Expected one/);
+});
+
+test("coverage retains raw ADM1 entries even when a country has no renderable envelope", () => {
+  const expanded = { files: [...inventory.files,
+    { name: "/data/countries/JPN.adm1.topo.json" },
+    { name: "/data/countries/FRA.adm2.topo.json" },
+    { name: "/data/countries/NOT-ISO.adm1.topo.json" },
+    { name: "/data/countries/CAN.adm1.topo.json" },
+  ] };
+  assert.deepEqual([...geoPacksAvailableCountries(expanded)].sort(), ["BRA", "CAN", "JPN", "USA"]);
+  assert.deepEqual(geoPacksConfigs(expanded, world, topojson).map((c) => c.country), ["CAN", "BRA"]);
+  assert.throws(() => geoPacksAvailableCountries({}), /Invalid Geo Packs inventory/);
+});
+
+test("coverage callback uses existing requests and does not run on a failed catalog", async () => {
+  const calls = [], coverage = [];
+  await loadGeoPacksConfigs(topojson, async (url) => {
+    calls.push(url);
+    return { ok: true, json: async () => url === GEO_PACKS_INVENTORY ? inventory : world };
+  }, (codes) => coverage.push([...codes].sort()));
+  assert.equal(calls.length, 2);
+  assert.deepEqual(coverage, [["BRA", "CAN", "USA"]]);
+  await assert.rejects(loadGeoPacksConfigs(topojson, async () => ({ ok: false, status: 503 }),
+    () => assert.fail("failed catalog must not publish coverage")), /HTTP 503/);
+  await assert.rejects(loadGeoPacksConfigs(topojson, async (url) => ({
+    ok: true, json: async () => url === GEO_PACKS_INVENTORY ? {} : world,
+  }), () => assert.fail("invalid catalog must not publish coverage")), /Invalid Geo Packs/);
 });

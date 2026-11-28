@@ -1,4 +1,4 @@
-import { createGeographicFocus } from "../../../examples/globe/geographic-focus.mjs";
+import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue, normalizeSubdivisionThresholds } from "../../../examples/globe/geographic-focus.mjs";
 import { orthographicViewCone } from "../../../examples/globe/cull.mjs";
 import {
   createGlobeInteraction,
@@ -143,6 +143,11 @@ export function mountGlobe(root) {
     new Worker(new URL("../../../examples/globe/source-worker.mjs", import.meta.url), { type: "module" }),
   );
   const focusResolver = createGeographicFocus(d3.geoContains);
+  const SUBDIVISION_KEY = "quadstream-globe-subdivision-thresholds";
+  let thresholds = normalizeSubdivisionThresholds();
+  try {
+    thresholds = normalizeSubdivisionThresholds(JSON.parse(localStorage.getItem(SUBDIVISION_KEY) ?? "{}"));
+  } catch { /* storage is optional */ }
   const FOCUS_KEY = "quadstream-globe-focused-subdivisions";
   const focusControl = $("focused-subdivisions");
   try {
@@ -156,7 +161,7 @@ export function mountGlobe(root) {
   function resolveFocus(view, enabled) {
     if (!focusControl.checked) return null;
     if (!enabled) return {};
-    const resolved = focusResolver.resolve(view);
+    const resolved = focusResolver.resolve(view, thresholds);
     if (resolved.country === "USA" && !stateIndexRequested && params.get("counties") !== "0") {
       stateIndexRequested = true;
       geometryCache.load(geometryAsset("us/states-10m.json")).then(({ data }) => {
@@ -183,13 +188,20 @@ export function mountGlobe(root) {
   });
   const international = internationalMode(params, transport);
   let catalogStatus = international === "0" ? "disabled" : "loading";
+  const availability = createSubdivisionAvailability({ internationalEnabled: international !== "0" });
+  const unavailableCue = createUnavailableSubdivisionCue();
   if (international !== "0") {
     const catalogRequest =
       international === "cdn"
-        ? loadGeoPacksConfigs(topojson, geometryCache.fetch)
+        ? loadGeoPacksConfigs(topojson, geometryCache.fetch, (codes) => {
+            if (!disposed) availability.setCountries(codes);
+          })
         : loadRegionalCatalog(() =>
             geometryCache.fetch(asset("regional/catalog.json")),
-          ).then(configs);
+          ).then((catalog) => {
+            if (!disposed) availability.setCountries(catalog.filter((r) => r.level === "ADM1").map((r) => r.iso));
+            return configs(catalog);
+          });
     if (international === "cdn") {
       const credits = document.createElement("a");
       credits.href = GEO_PACKS_CREDITS;
@@ -352,6 +364,7 @@ export function mountGlobe(root) {
       lineStats: JSON.stringify(lineStats),
       regionalLayers: JSON.stringify(regional.status()),
       subdivisionFocus: JSON.stringify(focus),
+      subdivisionThresholds: JSON.stringify(thresholds),
       geometryCache: JSON.stringify({ downloads: geometryCache.stats(), regional: regional.cacheStats() }),
     });
   }
@@ -414,6 +427,7 @@ export function mountGlobe(root) {
   }
   let sceneDirty = true, lastPulseDraw = -Infinity;
   let loadingParents = [], overlays = [];
+  let unavailableSubdivision = null, subdivisionDisplayEnabled = false;
   function schedule(dirty = true) {
     if (dirty) {
       sceneDirty = true;
@@ -431,7 +445,7 @@ export function mountGlobe(root) {
         lastPulseDraw = time;
         render(refresh, time);
       }
-      if (moving || sceneDirty || (!reducedMotion && loadingParents.length))
+      if (moving || sceneDirty || (!reducedMotion && loadingParents.length) || unavailableSubdivision?.pending)
         schedule(false);
     });
   }
@@ -448,18 +462,23 @@ export function mountGlobe(root) {
       const viewState = { ...state, viewCone: orthographicViewCone(state) };
       if (refresh) {
         const regionalEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
+        subdivisionDisplayEnabled = regionalEnabled;
         focus = resolveFocus(viewState, regionalEnabled);
         overlays = regional.update(viewState, {
           enabled: regionalEnabled,
           focus,
+          thresholds,
           original: $("mode").value === "original",
           level: targetLevelForView(),
         });
         loadingParents = regional.loadingParents();
       }
+      unavailableSubdivision = unavailableCue.update(focus, availability, time, reducedMotion);
       const drawn = draw(
         {
           ...viewState,
+          subdivisionCountries: subdivisionDisplayEnabled ? availability.countries() : undefined,
+          unavailableSubdivision,
           loadingParents,
           loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
           loadingStateFeatures,
@@ -781,6 +800,27 @@ export function mountGlobe(root) {
   listen($("smooth"), "change", applyNav);
   listen($("show-quadtree"), "change", schedule);
   listen($("quadtree-blend-mode"), "change", schedule);
+  function syncSubdivisionControls() {
+    $("adm2-threshold").min = String(thresholds.adm1);
+    for (const key of ["adm1", "adm2"]) {
+      const id = key + "-threshold";
+      $(id).value = String(thresholds[key]);
+      $(id + "-value").textContent = thresholds[key] + "×";
+    }
+  }
+  syncSubdivisionControls();
+  for (const key of ["adm1", "adm2"]) {
+    listen($(key + "-threshold"), "input", () => {
+      thresholds = normalizeSubdivisionThresholds({
+        ...thresholds, [key]: Number($(key + "-threshold").value),
+      });
+      syncSubdivisionControls();
+      try {
+        localStorage.setItem(SUBDIVISION_KEY, JSON.stringify(thresholds));
+      } catch { /* storage is optional */ }
+      schedule();
+    });
+  }
   listen(focusControl, "change", () => {
     try {
       localStorage.setItem(FOCUS_KEY, String(focusControl.checked));
