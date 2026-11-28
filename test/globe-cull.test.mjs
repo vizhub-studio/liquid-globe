@@ -183,7 +183,12 @@ test("parent highlight affects only the matching country and has a reduced-motio
   ctx.calls.length = 0;
   render({ ...state, loadingParents: [] }, fc);
   assert.equal(ctx.calls.filter((c) => c === "fill").length, 2);
-  assert.ok(subdivisionPulseAlpha(500) > 0);
-  assert.ok(subdivisionPulseAlpha(1500) < 0);
-  assert.equal(subdivisionPulseAlpha(500, true), subdivisionPulseAlpha(1500, true));
+  assert.equal(subdivisionPulseAlpha(0), 0.03);
+  assert.equal(subdivisionPulseAlpha(499), 0.03);
+  assert.equal(subdivisionPulseAlpha(500), -0.03);
+  assert.equal(subdivisionPulseAlpha(999), -0.03);
+  assert.equal(subdivisionPulseAlpha(1000), 0.03);
+  assert.equal(subdivisionPulseAlpha(1500), -0.03);
+  assert.equal(subdivisionPulseAlpha(0, true), 0.045);
+  assert.equal(subdivisionPulseAlpha(500, true), 0.045);
 });
