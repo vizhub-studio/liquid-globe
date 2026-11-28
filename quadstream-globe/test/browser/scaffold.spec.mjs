@@ -54,3 +54,47 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(link).toBeInViewport();
 });
+
+
+test("focused subdivisions default on and persist opt-out", async ({ page }) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.goto(entry + "?fixture=1");
+  await page.locator("#settings-toggle").click();
+  const toggle = page.locator("#focused-subdivisions");
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await expect(toggle).not.toBeChecked();
+  await page.reload();
+  await page.locator("#settings-toggle").click();
+  await expect(toggle).not.toBeChecked();
+});
+
+
+test("focused navigation admits only the selected US state county mesh", async ({ page }) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.goto(entry + "?international=0");
+  const globe = page.locator("#globe");
+  await expect(page.locator("#status")).toHaveAttribute("data-phase", "ready", { timeout: 60000 });
+  const move = (lon, lat, zoom) => page.evaluate(({ lon, lat, zoom }) => {
+    const scale = Number(document.querySelector("#globe").dataset.initialScale) * zoom;
+    globalThis.globeDebug.setView({ rotation: [-lon, -lat, 0], scale });
+  }, { lon, lat, zoom });
+  const focus = () => globe.evaluate((el) => JSON.parse(el.dataset.subdivisionFocus));
+  const active = () => globe.evaluate((el) =>
+    JSON.parse(el.dataset.regionalLayers).filter((layer) => layer.active).map((layer) => layer.id));
+  const downloads = () => page.evaluate(() => globalThis.globeDebug.cacheStats().downloads.byUrl);
+  await move(-100, 55, 8);
+  await expect.poll(focus).toEqual({ country: "CAN" });
+  expect(await active()).toEqual([]);
+  expect(Object.keys(await downloads()).filter((url) => /states-10m|counties-10m/.test(url))).toEqual([]);
+  await move(-99, 31, 8);
+  await expect.poll(focus, { timeout: 60000 }).toEqual({ country: "USA", state: "48" });
+  await expect.poll(active).toEqual(["us-states", "us-counties-48"]);
+  await move(-120, 37, 8);
+  await expect.poll(active).toEqual(["us-states", "us-counties-06"]);
+  const countyDownloads = Object.entries(await downloads()).filter(([url]) => url.includes("counties-10m"));
+  expect(countyDownloads).toHaveLength(1);
+  expect(countyDownloads[0][1]).toBe(1);
+  await move(-100, 55, 8);
+  await expect.poll(active).toEqual([]);
+});
