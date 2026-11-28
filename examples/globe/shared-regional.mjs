@@ -27,10 +27,10 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
     Promise.resolve().then(() => prefetchSource(layer.config.url)).then((result) => {
       if (token !== generation) return;
       layer.download = false;
-      if (!result.cached) fail(layer, "Regional source exceeds the source cache budget");
+      if (result.cacheable === false) fail(layer, "Regional source exceeds the source cache budget");
       else {
-        layer.sourceReady = true;
-        layer.phase = "downloaded";
+        layer.sourceReady = Boolean(result.cached);
+        layer.phase = result.cached ? "downloaded" : "idle";
       }
       onChange();
     }, (error) => {
