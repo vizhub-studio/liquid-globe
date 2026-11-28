@@ -1,5 +1,5 @@
 import { createSphericalLineClipper } from "../../dist/index.js";
-import { filterVisibleFeatures, orthographicViewCone } from "./cull.mjs";
+import { filterVisibleFeatures, orthographicViewCone, renderLineCone } from "./cull.mjs";
 
 export function projectedViewportRing(d3, state, samplesPerEdge = 20) {
   const { width, height, rotation, scale, translation } = state;
@@ -53,7 +53,7 @@ export function createMinimapRenderer(d3, ctx) {
     graticule = d3.geoGraticule()(),
     sphere = { type: "Sphere" },
     capCache = new WeakMap(),
-    lineClipper = createSphericalLineClipper();
+    lineClipper = createSphericalLineClipper({ preserveSegments: true });
 
   // Undefined means a standalone minimap; explicit null means no land drawn.
   return (state, full, visible) => {
@@ -61,7 +61,7 @@ export function createMinimapRenderer(d3, ctx) {
       dpr = state.dpr ?? 1,
       miniState = { rotation: state.rotation, width: size, height: size,
         scale: size * 0.44, translation: [size / 2, size / 2] },
-      miniCone = orthographicViewCone(miniState),
+      miniCone = renderLineCone(miniState),
       geojson = filterVisibleFeatures(full, miniState, capCache);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);

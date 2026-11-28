@@ -8,7 +8,7 @@ import {
   isCapVisible,
 } from "../dist/index.js";
 import { lonLatToVec } from "../dist/spherical-cull.js";
-import { orthographicViewCone } from "../examples/globe/cull.mjs";
+import { orthographicViewCone, renderLineCone } from "../examples/globe/cull.mjs";
 
 const coneAt = (lon, lat, radius) => {
   const [vx, vy, vz] = lonLatToVec(lon, lat);
@@ -111,4 +111,26 @@ test("off-center projections use a conservative cone and zoom out to a hemispher
   near(cone.viewRadius, Math.asin(Math.hypot(700, 500) / 2000));
   assert.equal(orthographicViewCone({ ...state, scale: 100 }).viewRadius, Math.PI / 2);
   assert.equal(orthographicViewCone({ ...state, viewCone: cone }), cone);
+});
+
+test("render mode preserves crossing endpoints and drops invisible segments", () => {
+  const points = [[-30, 0], [0, 0], [30, 0], [40, 0], [50, 0], [0, 2]];
+  const source = line(...points);
+  const clip = createSphericalLineClipper({ preserveSegments: true });
+  const result = clip(source, coneAt(0, 0, 10));
+  assert.deepEqual(result.geometry.coordinates, [points.slice(0, 3), points.slice(4)]);
+  assert.equal(result.geometry.coordinates[0][0], points[0]);
+  assert.equal(result.stats.rejectedSegments, 2);
+  assert.equal(result.stats.clippedSegments, 0);
+  assert.equal(clip(source, coneAt(0, 0, 10)).stats.cacheHit, true);
+  assert.notDeepEqual(clipLineToCone(points, coneAt(0, 0, 10)), result.geometry.coordinates);
+});
+
+test("render cone pads the viewport and retains the numerical limb margin", () => {
+  const state = { width: 400, height: 300, scale: 360, rotation: [0, 0, 0] };
+  const cone = orthographicViewCone(state);
+  const padded = renderLineCone(state, cone);
+  assert.ok(Math.sin(padded.viewRadius) * state.scale >= 254);
+  assert.ok(renderLineCone({ ...state, scale: 120 }).viewRadius > Math.PI / 2);
+  assert.equal(cone.viewRadius, Math.asin(250 / 360));
 });
