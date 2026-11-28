@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { geoContains } from "d3";
 import * as topojson from "topojson-client";
-import { createGeographicFocus, focusedLayerEligible } from "../examples/globe/geographic-focus.mjs";
+import { createGeographicFocus, focusedLayerEligible, createSubdivisionAvailability, createUnavailableSubdivisionCue } from "../examples/globe/geographic-focus.mjs";
 import { regionalConfig, createRegionalLayers } from "../examples/globe/regional.mjs";
 import { internalBoundaryMesh } from "../examples/globe/regional-geometry.mjs";
 
@@ -87,4 +87,38 @@ test("focused Canada and Texas expose the correct missing parent", () => {
   assert.ok(scheduler.loadingParents().every((p) => p.country !== "CAN"));
   scheduler.reset();
   assert.deepEqual(scheduler.loadingParents(), []);
+});
+
+test("country availability distinguishes missing coverage from an unknown catalog", () => {
+  const availability = createSubdivisionAvailability();
+  assert.equal(availability.status("USA"), "available");
+  assert.equal(availability.status("CAN"), "unknown");
+  assert.equal(availability.status(undefined), "unknown");
+  availability.setCountries(["CAN"]);
+  assert.equal(availability.status("CAN"), "available");
+  assert.equal(availability.status("USA"), "available");
+  assert.equal(availability.status("FRA"), "unavailable");
+  assert.deepEqual([...availability.countries()].sort(), ["CAN", "USA"]);
+  const disabled = createSubdivisionAvailability({ internationalEnabled: false });
+  assert.equal(disabled.status("FRA"), "unknown");
+});
+
+test("unavailable cue lasts one second relative to focus and clears or restarts", () => {
+  const availability = createSubdivisionAvailability();
+  const cue = createUnavailableSubdivisionCue();
+  const france = { country: "FRA" };
+  assert.equal(cue.update(france, availability, 20), null);
+  availability.setCountries(["CAN"]);
+  assert.deepEqual(cue.update(france, availability, 1234), { country: "FRA", alpha: 0.03, pending: true });
+  assert.equal(cue.update(france, availability, 1733).alpha, 0.03);
+  assert.equal(cue.update(france, availability, 1734).alpha, -0.03);
+  assert.equal(cue.update(france, availability, 2233).pending, true);
+  assert.deepEqual(cue.update(france, availability, 2234), { country: "FRA", alpha: -0.08, pending: false });
+  assert.equal(cue.update({ country: "CAN" }, availability, 3000), null);
+  assert.equal(cue.update(france, availability, 3500).alpha, 0.03);
+  assert.equal(cue.update(null, availability, 3600), null);
+  assert.equal(cue.update({ country: "USA", state: "48" }, availability, 4000), null);
+  assert.equal(cue.update(france, availability, 5000, true).alpha, 0.045);
+  assert.equal(cue.update(france, availability, 5500, true).alpha, 0.045);
+  assert.deepEqual(cue.update(france, availability, 6000, true), { country: "FRA", alpha: -0.08, pending: false });
 });
