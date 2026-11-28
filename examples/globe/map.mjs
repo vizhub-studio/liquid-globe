@@ -5,9 +5,10 @@ import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
 import { countryCode } from "./geographic-focus.mjs";
 
-// Signed alpha for a gentle light/dark overlay, with a static reduced-motion cue.
+// Alternate a subtle light/dark overlay every 500 ms; reduced motion stays static.
 export function subdivisionPulseAlpha(time, reducedMotion = false) {
-  return reducedMotion ? 0.045 : 0.04 * Math.sin((time * 2 * Math.PI) / 2000);
+  if (reducedMotion) return 0.045;
+  return Math.floor(time / 500) % 2 === 0 ? 0.03 : -0.03;
 }
 import {
   cellBoundary,
@@ -156,6 +157,19 @@ export function createGlobeRenderer(
       ctx.beginPath();
       path(target);
       ctx.fill();
+      // Batch the coverage tint into one additional path, before loading overlays.
+      const available = state.subdivisionCountries;
+      if (available?.size) {
+        const features = target.features.filter((feature) =>
+          available.has(countryCode(feature)));
+        if (features.length) {
+          ctx.save();
+          ctx.globalAlpha = 0.05;
+          ctx.fillStyle = "#ffffff";
+          drawShape({ type: "FeatureCollection", features }, true, false);
+          ctx.restore();
+        }
+      }
       const parents = state.loadingParents ?? [];
       const alpha = state.loadingPulseAlpha ?? 0;
       if (parents.length && alpha !== 0) {
@@ -184,6 +198,18 @@ export function createGlobeRenderer(
           ctx.restore();
         }
         ctx.restore();
+      }
+      const unavailable = state.unavailableSubdivision;
+      if (unavailable) {
+        const features = target.features.filter((feature) =>
+          countryCode(feature) === unavailable.country);
+        if (features.length) {
+          ctx.save();
+          ctx.globalAlpha = Math.abs(unavailable.alpha);
+          ctx.fillStyle = unavailable.alpha > 0 ? "#ffffff" : "#000000";
+          drawShape({ type: "FeatureCollection", features }, true, false);
+          ctx.restore();
+        }
       }
       let mesh = meshCache.get(target);
       if (!mesh) {

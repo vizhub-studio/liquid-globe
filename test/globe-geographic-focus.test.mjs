@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { geoContains } from "d3";
 import * as topojson from "topojson-client";
-import { createGeographicFocus, focusedLayerEligible } from "../examples/globe/geographic-focus.mjs";
-import { regionalConfig, createRegionalLayers } from "../examples/globe/regional.mjs";
+import { createGeographicFocus, focusedLayerEligible, createSubdivisionAvailability, createUnavailableSubdivisionCue, normalizeSubdivisionThresholds, subdivisionExitThreshold } from "../examples/globe/geographic-focus.mjs";
+import { regionalConfig, createRegionalLayers, layerActive } from "../examples/globe/regional.mjs";
 import { internalBoundaryMesh } from "../examples/globe/regional-geometry.mjs";
 
 const view = (lon, lat, zoom) => ({
@@ -87,4 +87,99 @@ test("focused Canada and Texas expose the correct missing parent", () => {
   assert.ok(scheduler.loadingParents().every((p) => p.country !== "CAN"));
   scheduler.reset();
   assert.deepEqual(scheduler.loadingParents(), []);
+});
+
+test("country availability distinguishes missing coverage from an unknown catalog", () => {
+  const availability = createSubdivisionAvailability();
+  assert.equal(availability.status("USA"), "available");
+  assert.equal(availability.status("CAN"), "unknown");
+  assert.equal(availability.status(undefined), "unknown");
+  availability.setCountries(["CAN"]);
+  assert.equal(availability.status("CAN"), "available");
+  assert.equal(availability.status("USA"), "available");
+  assert.equal(availability.status("FRA"), "unavailable");
+  assert.deepEqual([...availability.countries()].sort(), ["CAN", "USA"]);
+  const disabled = createSubdivisionAvailability({ internationalEnabled: false });
+  assert.equal(disabled.status("FRA"), "unknown");
+});
+
+test("unavailable cue lasts one second relative to focus and clears or restarts", () => {
+  const availability = createSubdivisionAvailability();
+  const cue = createUnavailableSubdivisionCue();
+  const france = { country: "FRA" };
+  assert.equal(cue.update(france, availability, 20), null);
+  availability.setCountries(["CAN"]);
+  assert.deepEqual(cue.update(france, availability, 1234), { country: "FRA", alpha: 0.03, pending: true });
+  assert.equal(cue.update(france, availability, 1733).alpha, 0.03);
+  assert.equal(cue.update(france, availability, 1734).alpha, -0.03);
+  assert.equal(cue.update(france, availability, 2233).pending, true);
+  assert.deepEqual(cue.update(france, availability, 2234), { country: "FRA", alpha: -0.08, pending: false });
+  assert.equal(cue.update({ country: "CAN" }, availability, 3000), null);
+  assert.equal(cue.update(france, availability, 3500).alpha, 0.03);
+  assert.equal(cue.update(null, availability, 3600), null);
+  assert.equal(cue.update({ country: "USA", state: "48" }, availability, 4000), null);
+  assert.equal(cue.update(france, availability, 5000, true).alpha, 0.045);
+  assert.equal(cue.update(france, availability, 5500, true).alpha, 0.045);
+  assert.deepEqual(cue.update(france, availability, 6000, true), { country: "FRA", alpha: -0.08, pending: false });
+});
+
+test("subdivision threshold settings validate, round, and preserve ADM ordering", () => {
+  assert.deepEqual(normalizeSubdivisionThresholds(), { adm1: 3, adm2: 6 });
+  assert.deepEqual(normalizeSubdivisionThresholds(null), { adm1: 3, adm2: 6 });
+  assert.deepEqual(normalizeSubdivisionThresholds({ adm1: 4.34, adm2: 8.76 }), { adm1: 4.3, adm2: 8.8 });
+  assert.deepEqual(normalizeSubdivisionThresholds({ adm1: 22, adm2: 2 }), { adm1: 20, adm2: 20 });
+  assert.deepEqual(normalizeSubdivisionThresholds({ adm1: -5, adm2: 100 }), { adm1: 1, adm2: 40 });
+  assert.deepEqual(normalizeSubdivisionThresholds({ adm1: NaN, adm2: "9" }), { adm1: 3, adm2: 6 });
+  assert.equal(subdivisionExitThreshold(3), 2.7);
+  assert.equal(subdivisionExitThreshold(6), 5.4);
+  assert.equal(subdivisionExitThreshold(4.3), 3.87);
+});
+
+test("focus and layer eligibility use identical custom activation and exit thresholds", async () => {
+  const world = await load("visionscarto-world-atlas/world/50m.json");
+  const states = await load("us-atlas/states-10m.json");
+  const resolver = createGeographicFocus(geoContains);
+  resolver.setCountries(topojson.feature(world, world.objects.countries).features);
+  resolver.setStates(topojson.feature(states, states.objects.states).features);
+  const thresholds = { adm1: 4, adm2: 8 };
+  const [adm1, adm2] = regionalConfig();
+  let active1 = false, active2 = false;
+  for (const [zoom, country, state] of [
+    [3.9, undefined, undefined],
+    [4, "USA", undefined],
+    [7.9, "USA", undefined],
+    [8, "USA", "48"],
+    [7.2, "USA", "48"],
+    [7.19, "USA", undefined],
+    [3.6, "USA", undefined],
+    [3.59, undefined, undefined],
+  ]) {
+    const v = view(-99, 31, zoom);
+    const focus = resolver.resolve(v, thresholds);
+    active1 = layerActive(adm1, v, active1, undefined, thresholds);
+    active2 = layerActive(adm2, v, active2, undefined, thresholds);
+    assert.equal(focus.country, country, "country at " + zoom);
+    assert.equal(focus.state, state, "state at " + zoom);
+    assert.equal(active1, Boolean(country), "ADM1 at " + zoom);
+    assert.equal(active2, Boolean(state), "ADM2 at " + zoom);
+  }
+});
+
+test("changing thresholds re-evaluates existing regional layer admission at the same zoom", () => {
+  const scheduler = createRegionalLayers({
+    configs: regionalConfig(),
+    createWorker: () => ({ postMessage() {}, terminate() {} }),
+  });
+  const v = view(-99, 31, 5);
+  const active = () => scheduler.status().filter((layer) => layer.active).map((layer) => layer.id);
+  const update = (thresholds) => scheduler.update(v, { enabled: true, level: 5, thresholds });
+  update({ adm1: 6, adm2: 9 });
+  assert.deepEqual(active(), []);
+  update({ adm1: 4, adm2: 9 });
+  assert.deepEqual(active(), ["us-states"]);
+  update({ adm1: 4, adm2: 5 });
+  assert.deepEqual(active(), ["us-states", "us-counties"]);
+  update({ adm1: 7, adm2: 9 });
+  assert.deepEqual(active(), []);
+  scheduler.reset();
 });

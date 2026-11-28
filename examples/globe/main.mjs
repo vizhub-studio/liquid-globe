@@ -1,4 +1,5 @@
 import { orthographicViewCone } from "./cull.mjs";
+import { createGeographicFocus, createSubdivisionAvailability, createUnavailableSubdivisionCue } from "./geographic-focus.mjs";
 import {
   createGlobeInteraction,
   attachGlobeInteraction,
@@ -112,10 +113,16 @@ const regional = createRegionalLayers({
     }),
   onChange: schedule,
 });
-if (new URLSearchParams(location.search).get("international") !== "0") {
+const internationalEnabled = new URLSearchParams(location.search).get("international") !== "0";
+const availability = createSubdivisionAvailability({ internationalEnabled });
+const unavailableCue = createUnavailableSubdivisionCue();
+const focusResolver = createGeographicFocus(globalThis.d3.geoContains);
+let focus = null, unavailableSubdivision = null, subdivisionDisplayEnabled = false;
+if (internationalEnabled) {
   loadRegionalCatalog(geometryCache.fetch)
     .then((catalog) => {
-      if (!disposed)
+      if (!disposed) {
+        availability.setCountries(catalog.filter((r) => r.level === "ADM1").map((r) => r.iso));
         regional.addConfigs(
           regionalConfig({
             catalog,
@@ -123,6 +130,7 @@ if (new URLSearchParams(location.search).get("international") !== "0") {
               new URLSearchParams(location.search).get("counties") !== "0",
           }),
         );
+      }
     })
     .catch((error) =>
       console.warn("International boundaries unavailable", error),
@@ -340,7 +348,7 @@ function schedule(dirty = true) {
       lastPulseDraw = time;
       render(refresh, time);
     }
-    if (moving || sceneDirty || (!reducedMotion && loadingParents.length))
+    if (moving || sceneDirty || (!reducedMotion && loadingParents.length) || unavailableSubdivision?.pending)
       schedule(false);
   });
 }
@@ -356,20 +364,21 @@ function render(refresh, time) {
     const minimapGeojson = minimapFrame?.geojson ?? null;
     const viewState = { ...state, viewCone: orthographicViewCone(state) };
     if (refresh) {
+      subdivisionDisplayEnabled = ready && Boolean(activeGeojson) && !selectedFile && sourceName !== "fixture";
+      focus = subdivisionDisplayEnabled ? focusResolver.resolve(viewState) : null;
       overlays = regional.update(viewState, {
-        enabled:
-          ready &&
-          Boolean(activeGeojson) &&
-          !selectedFile &&
-          sourceName !== "fixture",
+        enabled: subdivisionDisplayEnabled,
         original: $("mode").value === "original",
         level: targetLevelForView(),
       });
       loadingParents = regional.loadingParents();
     }
+    unavailableSubdivision = unavailableCue.update(focus, availability, time, reducedMotion);
     const drawn = draw(
       {
         ...viewState,
+        subdivisionCountries: subdivisionDisplayEnabled ? availability.countries() : undefined,
+        unavailableSubdivision,
         loadingParents,
         loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
         // Cheap path (no glow) while the camera is moving or being driven.
@@ -527,6 +536,7 @@ async function init() {
   frame = undefined;
   minimapFrame = undefined;
   original = undefined;
+  focusResolver.setCountries([]);
   quadtree = [];
   requests = 0;
   atlasBytes = 0;
@@ -568,6 +578,7 @@ async function init() {
       original = undefined;
       throw new Error("Expected polygon countries");
     }
+    focusResolver.setCountries(original.features);
     schedule();
     setStatus("Preparing spherical geometry…", "loading");
     const current = new GlobeWorkerClient(
