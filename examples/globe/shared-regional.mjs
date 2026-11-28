@@ -13,7 +13,7 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
   const frames = createWeightedCache(maxPreparedBytes);
   const prepared = new Set();
   let worker, job, serial = 0, generation = 0, builds = 0, preparedHits = 0, cancellations = 0, workerEvictions = 0;
-  let registry = { entries: 0, bytes: 0, evictions: 0 };
+  let registry = { entries: 0, bytes: 0, evictions: 0 }, maxSliceMs = 0, maxMeshMs = 0, maxCancellationMs = 0;
   const key = (layer) => datasetKey(layer.config);
   const fail = (layer, error) => {
     layer.phase = "error";
@@ -47,6 +47,10 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
     current.onmessage = ({ data }) => {
       if (worker !== current) return;
       if (data.registry) registry = data.registry;
+      if (data.metrics) {
+        maxSliceMs = Math.max(maxSliceMs, data.metrics.maxSliceMs ?? 0);
+        maxMeshMs = Math.max(maxMeshMs, data.metrics.meshMs ?? 0);
+      }
       if (data.type === "evicted") {
         prepared.delete(data.key);
         workerEvictions++;
@@ -58,12 +62,19 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
         if (data.retained) prepared.add(key(layer));
         if (data.built) builds++;
         else preparedHits++;
-        layer.quadtree = unpackCells(data.cells);
+        if (data.cells && !job.cancelled) job.cells = unpackCells(data.cells);
         layer.phase = "reconstructing";
+        onChange();
         return;
       }
-      if (data.type === "progress") return;
-      const cancelled = job.cancelled;
+      if (data.type === "progress") {
+        layer.progress = data.progress;
+        onChange();
+        return;
+      }
+      const { cancelled, cells, cancelAt } = job;
+      if (cancelAt !== undefined) maxCancellationMs = Math.max(maxCancellationMs, performance.now() - cancelAt);
+      layer.progress = undefined;
       job = undefined;
       if (data.type === "missing") {
         prepared.delete(key(layer));
@@ -76,7 +87,8 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
         if (layer.active && improvesLod(data.level, layer.rendered, layer.target)) {
           layer.rendered = data.level;
           layer.frame = unpackLines(data.geometryPacked);
-          if (data.cells) layer.quadtree = unpackCells(data.cells);
+          if (cells) layer.quadtree = cells;
+          else if (data.cells) layer.quadtree = unpackCells(data.cells);
         }
         layer.phase = "ready";
       }
@@ -116,7 +128,7 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
       }
       job = { id, layer, cancelled: false };
       layer.phase = hit ? "reconstructing" : "preparing";
-      current.postMessage({ type: "run", id, key: k, config: layer.config, level: layer.target, sourcePort: port }, transfers);
+      current.postMessage({ type: "run", id, key: k, config: layer.config, level: layer.target, needCells: !layer.quadtree, sourcePort: port }, transfers);
     } catch (error) {
       port?.close();
       job = undefined;
@@ -125,7 +137,7 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
     }
   }
   function parkFrame(layer) {
-    if (!layer.frame) return;
+    if (!layer.frame) { layer.quadtree = undefined; return; }
     frames.set(key(layer), { frame: layer.frame, quadtree: layer.quadtree, rendered: layer.rendered }, estimateGeometryBytes(layer.frame) + (layer.quadtree?.length ?? 0) * 64);
     layer.frame = layer.quadtree = layer.rendered = undefined;
   }
@@ -146,7 +158,7 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
       onChange();
     },
     cacheStats: () => ({
-      ...frames.stats(), registry, builds, preparedHits, cancellations, workerEvictions,
+      ...frames.stats(), registry, builds, preparedHits, cancellations, workerEvictions, maxSliceMs, maxMeshMs, maxCancellationMs,
       activeWorkers: worker ? 1 : 0, warmWorkers: 0, processingWorkers: job ? 1 : 0,
       downloadingLayers: layers.filter((l) => l.download).length,
       eligibleLayers: layers.filter((l) => l.active).length,
@@ -163,7 +175,7 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
       }
       return [...parents.values()];
     },
-    status: () => layers.map(({config,active,phase,error,rendered}) => ({ id:config.id,active,phase,error,rendered,warm:!active && prepared.has(datasetKey(config)) })),
+    status: () => layers.map(({config,active,phase,error,rendered,progress}) => ({ id:config.id,active,phase,error,rendered,progress,warm:!active && prepared.has(datasetKey(config)) })),
     update(state, { enabled, level, focus = null, thresholds }) {
       if (enabled && focus?.country === "USA" && focus.state) {
         const template = layers.find((l) => l.config.id === "us-counties")?.config;
@@ -190,6 +202,7 @@ export function createSharedRegionalLayers({ configs, createWorker, prefetchSour
       }
       if (job && !job.layer.active && !job.cancelled) {
         job.cancelled = true;
+        job.cancelAt = performance.now();
         cancellations++;
         worker.postMessage({type:"cancel",id:job.id});
       }

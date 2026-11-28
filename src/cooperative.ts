@@ -3,6 +3,8 @@ export interface CooperativeOptions {
   signal?: AbortSignal;
   sliceMs?: number;
   yieldTurn?: () => Promise<void>;
+  /** Observed compute slice duration, excluding task-yield wait time. */
+  onSlice?: (elapsedMs: number) => void;
   onProgress?: (progress: { stage: string; completed?: number; total?: number }) => void;
 }
 export type WorkProgress = { stage: string; completed?: number; total?: number };
@@ -14,7 +16,7 @@ export function runSync<T>(work: Work<T>): T {
 }
 export async function runCooperative<T>(
   work: Work<T>,
-  { signal, sliceMs = 4, yieldTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0)), onProgress }: CooperativeOptions = {},
+  { signal, sliceMs = 4, yieldTurn = () => new Promise<void>((resolve) => setTimeout(resolve, 0)), onProgress, onSlice }: CooperativeOptions = {},
 ): Promise<T> {
   if (!Number.isFinite(sliceMs) || sliceMs < 0) throw new RangeError("Invalid slice budget");
   let start = performance.now(), count = 0;
@@ -22,9 +24,10 @@ export async function runCooperative<T>(
     for (;;) {
       signal?.throwIfAborted();
       const step = work.next();
-      if (step.done) return step.value;
+      if (step.done) { onSlice?.(performance.now() - start); signal?.throwIfAborted(); return step.value; }
       if (step.value) onProgress?.(step.value);
       if (++count >= 1024 || performance.now() - start >= sliceMs) {
+        onSlice?.(performance.now() - start);
         await yieldTurn();
         start = performance.now();
         count = 0;
