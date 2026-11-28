@@ -17,7 +17,7 @@ import { createGlobeRenderer } from "../../../examples/globe/map.mjs";
 import { createMinimapRenderer } from "../../../examples/globe/minimap.mjs";
 import { GlobeWorkerClient } from "../../../examples/globe/client.mjs";
 import { fixture } from "../../../examples/globe/fixture.mjs";
-import { createGeometryCache } from "../../../examples/globe/geometry-cache.mjs";
+import { createSourceClient } from "../../../examples/globe/source-client.mjs";
 import {
   createRegionalLayers,
   regionalConfig,
@@ -139,7 +139,9 @@ export function mountGlobe(root) {
     selectedFile = null,
     abort,
     disposed = false;
-  const geometryCache = createGeometryCache();
+  const geometryCache = createSourceClient(
+    new Worker(new URL("../../../examples/globe/source-worker.mjs", import.meta.url), { type: "module" }),
+  );
   const focusResolver = createGeographicFocus(d3.geoContains);
   const FOCUS_KEY = "quadstream-globe-focused-subdivisions";
   const focusControl = $("focused-subdivisions");
@@ -167,7 +169,7 @@ export function mountGlobe(root) {
     return resolved;
   }
   const regional = createRegionalLayers({
-    loadGeometry: async (url) => (await geometryCache.load(url)).data,
+    connectSource: (url, onError) => geometryCache.connect(url, onError),
     configs: configs(),
     createWorker: () =>
       new Worker(new URL("./regional-worker.mjs", import.meta.url), {

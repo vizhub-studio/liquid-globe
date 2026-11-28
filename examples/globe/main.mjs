@@ -12,7 +12,7 @@ import { createGlobeRenderer } from "./map.mjs";
 import { createMinimapRenderer } from "./minimap.mjs";
 import { GlobeWorkerClient } from "./client.mjs";
 import { fixture } from "./fixture.mjs";
-import { createGeometryCache } from "./geometry-cache.mjs";
+import { createSourceClient } from "./source-client.mjs";
 import {
   createRegionalLayers,
   regionalConfig,
@@ -98,9 +98,11 @@ let original,
   selectedFile = null,
   abort,
   disposed = false;
-const geometryCache = createGeometryCache();
+const geometryCache = createSourceClient(
+    new Worker(new URL("./source-worker.mjs", import.meta.url), { type: "module" }),
+  );
 const regional = createRegionalLayers({
-  loadGeometry: async (url) => (await geometryCache.load(url)).data,
+  connectSource: (url, onError) => geometryCache.connect(url, onError),
   configs: regionalConfig({
     counties: new URLSearchParams(location.search).get("counties") !== "0",
   }),
