@@ -1,5 +1,5 @@
 // Adapted from VizHub rPa9vFJ0kEvpjaJn-280C (MIT). Geometry only.
-import { filterVisibleFeatures, orthographicViewCone } from "./cull.mjs";
+import { filterVisibleFeatures, orthographicViewCone, renderLineCone } from "./cull.mjs";
 import { createSphericalLineClipper } from "../../dist/index.js";
 import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
@@ -65,7 +65,7 @@ export function createGlobeRenderer(
   const quadtreeBatches = createFrameBatches();
   const clipper = clip ? createViewClipper() : null;
   const meshCache = new WeakMap();
-  const lineClipper = createSphericalLineClipper();
+  const lineClipper = createSphericalLineClipper({ preserveSegments: true });
   let oceanKey;
   let ocean;
   function drawShape(g, fill, stroke) {
@@ -88,11 +88,12 @@ export function createGlobeRenderer(
       dpr = 1,
     } = state;
     const cone = orthographicViewCone(state);
+    const lineCone = renderLineCone(state, cone);
     const lineStats = {};
     function visibleLines(geometry, category) {
       if (!cull && !clip) return geometry;
       const started = performance.now();
-      const { geometry: visible, stats } = lineClipper(geometry, cone);
+      const { geometry: visible, stats } = lineClipper(geometry, lineCone);
       const totals = (lineStats[category] ??= { sourceVertices: 0, submittedVertices: 0,
         sourceSegments: 0, rejectedSegments: 0, clippedSegments: 0,
         rejectedLines: 0, visitedNodes: 0, cacheHits: 0, queries: 0, ms: 0 });
