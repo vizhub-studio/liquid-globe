@@ -39,13 +39,13 @@ export function createSourceClient(
   worker.onerror = (event) =>
     fail(new Error(event.message || "Source worker failed"));
   worker.onmessageerror = () => fail(new Error("Source worker message failed"));
-  function load(url) {
+  function load(url, metadataOnly = false) {
     if (closed) return Promise.reject(new Error("Source worker closed"));
     const requestId = ++id;
     return new Promise((resolve, reject) => {
       pending.set(requestId, { resolve, reject });
       try {
-        worker.postMessage({ id: requestId, url, baseUrl });
+        worker.postMessage({ id: requestId, url, baseUrl, metadataOnly });
       } catch (error) {
         pending.delete(requestId);
         reject(error);
@@ -54,17 +54,18 @@ export function createSourceClient(
   }
   return {
     load,
+    prefetch: (url) => load(url, true),
     fetch: async (url) => {
       const { data } = await load(url);
       return { ok: true, json: async () => data };
     },
-    connect(url, onError) {
+    connect(url, onError, cacheOnly = false) {
       if (closed) throw new Error("Source worker closed");
       const requestId = ++id;
       const { port1, port2 } = new MessageChannel();
       regional.set(requestId, onError);
       try {
-        worker.postMessage({ id: requestId, url, baseUrl, port: port1 }, [
+        worker.postMessage({ id: requestId, url, baseUrl, port: port1, cacheOnly }, [
           port1,
         ]);
       } catch (error) {

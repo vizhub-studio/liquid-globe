@@ -1,104 +1,97 @@
 import * as topojson from "topojson-client";
-import {
-  buildSphericalQuadstream,
-  canonicalLonLat,
-} from "../../../dist/index.js";
+import { buildSphericalQuadstreamAsync, canonicalLonLat } from "../../../dist/index.js";
 import { internalBoundaryMesh } from "../../../examples/globe/regional-geometry.mjs";
-
 import { geoPacksObject } from "../../../examples/globe/geopacks.mjs";
-
-import { createRegionalFrameCache } from "../../../examples/globe/geometry-cache.mjs";
-import {
-  packLines,
-  unpackLines,
-  lineTransfers,
-  packCells,
-} from "../../../examples/globe/regional-wire.mjs";
+import { createRegionalFrameCache, MiB } from "../../../examples/globe/geometry-cache.mjs";
+import { packLines, lineTransfers, packCells } from "../../../examples/globe/regional-wire.mjs";
 import { receiveSource } from "../../../examples/globe/source-client.mjs";
 
-let original, engine;
-const frames = createRegionalFrameCache();
-const cleanLine = (line) => {
-  const result = [];
-  for (const position of line) {
-    const p = canonicalLonLat(position);
-    const last = result.at(-1);
-    if (!last || p[0] !== last[0] || p[1] !== last[1]) result.push(p);
+const registry = new Map();
+const budget = 256 * MiB;
+let bytes = 0, evictions = 0, active;
+const stats = () => ({ entries: registry.size, bytes, evictions });
+const yieldTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
+function retain(key, entry) {
+  if (entry.weight > budget) return false;
+  while (bytes + entry.weight > budget && registry.size) {
+    const oldest = registry.keys().next().value;
+    bytes -= registry.get(oldest).weight;
+    registry.delete(oldest);
+    evictions++;
+    self.postMessage({type:"evicted", key:oldest, registry:stats()});
   }
-  return result;
-};
-function sendFrame({ level, geometry }) {
-  const geometryPacked = packLines(geometry);
-  self.postMessage(
-    { type: "frame", level, geometryPacked },
-    lineTransfers(geometryPacked),
-  );
+  registry.set(key, entry);
+  bytes += entry.weight;
+  return true;
 }
-self.onmessage = async ({ data }) => {
+async function run(m) {
+  const controller = new AbortController();
+  const {signal} = controller;
+  active = { id:m.id, controller };
   try {
-    if (data.type === "init") {
-      frames.clear();
-      engine = undefined;
-      if (data.originalPacked) original = unpackLines(data.originalPacked);
-      else if (data.original) original = data.original;
-      else {
-        let topology = data.sourcePort
-          ? await receiveSource(data.sourcePort)
-          : data.topology;
-        if (!topology) {
-          const response = await fetch(data.config.url);
-          if (!response.ok)
-            throw new Error("Regional atlas HTTP " + response.status);
-          topology = await response.json();
+    let entry = registry.get(m.key);
+    let built = false, retained = Boolean(entry);
+    if (entry) {
+      registry.delete(m.key);
+      registry.set(m.key,entry);
+      m.sourcePort?.close();
+    } else {
+      if (!m.sourcePort) throw new Error("REGIONAL_SOURCE_CACHE_MISS");
+      const topology = await receiveSource(m.sourcePort);
+      await yieldTurn();
+      signal.throwIfAborted();
+      const config = m.config.autoObject ? {...m.config,object:geoPacksObject(topology)} : m.config;
+      const original = internalBoundaryMesh(topology,config,topojson);
+      const features = [];
+      let slice = performance.now();
+      for (const line of original.coordinates) {
+        const coordinates = [];
+        for (const position of line) {
+          const p = canonicalLonLat(position), last = coordinates.at(-1);
+          if (!last || p[0] !== last[0] || p[1] !== last[1]) coordinates.push(p);
+          if (performance.now()-slice >= 4) {
+            await yieldTurn(); signal.throwIfAborted(); slice = performance.now();
+          }
         }
-        const config = data.config.autoObject
-          ? { ...data.config, object: geoPacksObject(topology) }
-          : data.config;
-        original = internalBoundaryMesh(topology, config, topojson);
+        if (coordinates.length >= 2) features.push({type:"Feature",id:String(features.length),properties:{},geometry:{type:"LineString",coordinates}});
       }
-      const features = original.coordinates
-        .map(cleanLine)
-        .filter((coordinates) => coordinates.length >= 2)
-        .map((coordinates, i) => ({
-          type: "Feature",
-          id: String(i),
-          properties: {},
-          geometry: { type: "LineString", coordinates },
-        }));
-      engine = buildSphericalQuadstream(
-        { type: "FeatureCollection", features },
-        { maxLevel: 20 },
-      );
-      const cells = packCells(engine.priorities.cells);
-      const originalPacked = packLines(original);
-      self.postMessage({ type: "ready", originalPacked, cells }, [
-        ...lineTransfers(originalPacked),
-        cells.buffer,
-      ]);
-    } else if (data.type === "query") {
-      const cached = frames.get(data.level);
-      if (cached) {
-        sendFrame(cached);
-        return;
-      }
-      if (!engine) throw new Error("Regional Quadstream engine unavailable");
-      const frame = engine.query({ level: data.level });
-      if (!frame.valid)
-        throw new Error("Invalid simplified regional boundaries");
-      const result = {
-        type: "frame",
-        level: data.level,
-        geometry: {
-          type: "MultiLineString",
-          coordinates: frame.geojson.features.map(
-            (f) => f.geometry.coordinates,
-          ),
-        },
-      };
-      frames.set(data.level, result);
-      sendFrame(result);
+      const engine = await buildSphericalQuadstreamAsync({type:"FeatureCollection",features},{
+        maxLevel:20,signal,yieldTurn,
+      });
+      signal.throwIfAborted();
+      // Approximate hierarchy weight plus a conservative reservation for its
+      // bounded reconstructed frame cache; not a measured heap cap.
+      const weight = engine.topology.vertices.length*256 + engine.topology.arcs.length*128 + engine.topology.features.length*128 + 16*MiB;
+      entry = {engine,frames:createRegionalFrameCache(),weight};
+      retained = retain(m.key,entry);
+      built = true;
     }
-  } catch (error) {
-    self.postMessage({ error: String(error.message ?? error) });
+    signal.throwIfAborted();
+    const cells = packCells(entry.engine.priorities.cells);
+    self.postMessage({type:"prepared",id:m.id,built,retained,cells,registry:stats()},[cells.buffer]);
+    let frame = entry.frames.get(m.level);
+    if (!frame) {
+      const selected = await entry.engine.queryInterruptible({level:m.level,shouldAbort:()=>signal.aborted,yieldTurn,sliceMs:4});
+      signal.throwIfAborted();
+      if (!selected?.valid) throw new Error("Invalid simplified regional boundaries");
+      frame = {level:m.level,geometry:{type:"MultiLineString",coordinates:selected.geojson.features.map((f)=>f.geometry.coordinates)}};
+      entry.frames.set(m.level,frame);
+    }
+    signal.throwIfAborted();
+    const geometryPacked = packLines(frame.geometry);
+    self.postMessage({type:"frame",id:m.id,level:m.level,geometryPacked,registry:stats()},lineTransfers(geometryPacked));
+  } catch(error) {
+    self.postMessage(signal.aborted ? {type:"cancelled",id:m.id} : String(error.message)==="REGIONAL_SOURCE_CACHE_MISS" ? {type:"missing",id:m.id} : {id:m.id,error:String(error.message??error)});
+  } finally {
+    m.sourcePort?.close();
+    active = undefined;
+  }
+}
+self.onmessage = ({data}) => {
+  if (data.type === "cancel") {
+    if (active?.id === data.id) active.controller.abort();
+  } else if (data.type === "run") {
+    if (active) { data.sourcePort?.close(); self.postMessage({id:data.id,error:"Regional worker busy"}); }
+    else void run(data);
   }
 };

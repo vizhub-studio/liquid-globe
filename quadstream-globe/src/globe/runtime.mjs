@@ -28,10 +28,10 @@ import { GlobeWorkerClient } from "../../../examples/globe/client.mjs";
 import { fixture } from "../../../examples/globe/fixture.mjs";
 import { createSourceClient } from "../../../examples/globe/source-client.mjs";
 import {
-  createRegionalLayers,
   regionalConfig,
   loadRegionalCatalog,
 } from "../../../examples/globe/regional.mjs";
+import { createSharedRegionalLayers } from "../../../examples/globe/shared-regional.mjs";
 import {
   GEO_PACKS_CREDITS,
   loadGeoPacksConfigs,
@@ -214,8 +214,9 @@ export function mountGlobe(root) {
     }
     return resolved;
   }
-  const regional = createRegionalLayers({
-    connectSource: (url, onError) => geometryCache.connect(url, onError),
+  const regional = createSharedRegionalLayers({
+    prefetchSource: (url) => geometryCache.prefetch(url),
+    connectSource: (url, onError, cacheOnly) => geometryCache.connect(url, onError, cacheOnly),
     configs: configs(),
     createWorker: () =>
       new Worker(new URL("./regional-worker.mjs", import.meta.url), {

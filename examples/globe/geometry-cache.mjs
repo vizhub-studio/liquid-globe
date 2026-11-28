@@ -100,6 +100,7 @@ export function createGeometryCache({
   }
   return {
     load,
+    cached: (url) => ready.get(new URL(url, baseUrl).href),
     fetch: async (url) => {
       const { data } = await load(url);
       return { ok: true, json: async () => data };
