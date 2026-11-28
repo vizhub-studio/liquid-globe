@@ -51,3 +51,9 @@ Implement a resumable job runner inside the regional worker. A single active CPU
 ## Out of scope
 
 No new network concurrency cap, dwell-time debounce, source-cache policy changes, spherical network partitions, or changes to the global atlas worker. No hard real-time cancellation guarantee: cooperative interruption depends on actual checkpoint granularity. A strict once-per-session successful-download guarantee is not implied by bounded caching.
+
+## Maintainer-approved scope expansion
+
+Use generator-based cooperative computation as the primary async public computation API, without a backwards compatibility requirement. Migrate planar and spherical build/query callers, CLI, demos, tests and documentation in this PR before declaring the migration complete. Pure inexpensive accessors need not become asynchronous just for consistency. Add an initial globe loading progress indicator fed by actual stage checkpoints; use stage-local counts where known and indeterminate progress otherwise. Never present a fabricated overall percentage. Keep progress events separate from request completion and ignore obsolete generation messages.
+
+Current implementation is incremental: the async spherical build and published React worker paths are being introduced first. Remaining monolithic stages, public API migration, legacy demo parity and browser/device measurements require verification before readiness.

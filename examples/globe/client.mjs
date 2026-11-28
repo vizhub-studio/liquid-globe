@@ -10,6 +10,7 @@ export class GlobeWorkerClient {
     this.message = ({ data }) => {
       const p = this.pending.get(data.id);
       if (!p) return;
+      if (data.type === "progress") { p.onProgress?.(data.progress); return; }
       this.pending.delete(data.id);
       if (data.superseded)
         p.reject(new DOMException("Superseded", "AbortError"));
@@ -22,11 +23,11 @@ export class GlobeWorkerClient {
     worker.addEventListener("message", this.message);
     worker.addEventListener("error", this.error);
   }
-  send(type, data) {
+  send(type, data, onProgress) {
     if (this.closed) return Promise.reject(new Error("Worker closed"));
     const id = ++this.id;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { resolve, reject, onProgress });
       try {
         this.worker.postMessage({ id, type, ...data });
       } catch (e) {
@@ -35,8 +36,8 @@ export class GlobeWorkerClient {
       }
     });
   }
-  async init(source) {
-    const res = await this.send("init", { source });
+  async init(source, onProgress) {
+    const res = await this.send("init", { source }, onProgress);
     this.original = res.original;
     return res;
   }

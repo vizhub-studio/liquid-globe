@@ -719,13 +719,24 @@ export function mountGlobe(root) {
       schedule();
     },
   });
+  function startupProgress(progress) {
+    const box = $("startup-progress"), bar = $("startup-progress-bar");
+    if (!progress) { box.hidden = true; return; }
+    box.hidden = false;
+    const determinate = Number.isFinite(progress.completed) && Number.isFinite(progress.total) && progress.total > 0;
+    $("startup-progress-label").textContent = progress.stage + (determinate ? " · " + Math.min(progress.completed, progress.total) + " / " + progress.total : "…");
+    if (determinate) { bar.max = progress.total; bar.value = Math.min(progress.completed, progress.total); }
+    else bar.removeAttribute("value");
+  }
   function error(e) {
+    startupProgress(null);
     setStatus("Geometry error: " + (e.message ?? e), "error");
     schedule();
   }
   async function init() {
     const id = ++epoch;
     ready = false;
+    regional.reset();
     frame = undefined;
     minimapFrame = undefined;
     original = undefined;
@@ -738,6 +749,7 @@ export function mountGlobe(root) {
     abort?.abort();
     abort = new AbortController();
     setStatus("Loading geometry…", "loading");
+    startupProgress({stage:"Loading geometry"});
     schedule();
     try {
       let source;
@@ -781,7 +793,10 @@ export function mountGlobe(root) {
         }),
       );
       client = current;
-      const result = await current.init(original);
+      startupProgress({stage:"Preparing spherical geometry"});
+      const result = await current.init(original, (progress) => {
+        if (id === epoch && !disposed) startupProgress(progress);
+      });
       if (id !== epoch || disposed) return;
       original = result.original;
       quadtree = result.quadtree ?? [];
@@ -792,6 +807,8 @@ export function mountGlobe(root) {
           return current.query(l);
         },
         onFrame: (f) => {
+          if (id !== epoch || disposed) return;
+          startupProgress(null);
           frame = f;
           if ($("mode").value === "quadstream")
             setStatus(
@@ -814,10 +831,12 @@ export function mountGlobe(root) {
           if ($("mode").value === "quadstream") error(e);
         },
       });
+      startupProgress({stage:"Reconstructing initial geometry"});
       const mini = await current.query(MIN_AUTO_LEVEL);
       if (id !== epoch || disposed) return;
       minimapFrame = mini;
       ready = true;
+      if ($("mode").value === "original") startupProgress(null);
       if ($("mode").value === "original")
         setStatus("Original geometry", "ready");
       else requestLevel();
