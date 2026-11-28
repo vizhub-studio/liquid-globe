@@ -54,7 +54,7 @@ export function estimateGeometryBytes(geometry) {
 export function createGeometryCache({
   fetcher = globalThis.fetch,
   baseUrl = globalThis.location?.href,
-  maxBytes = 256 * MiB,
+  maxBytes = 1024 * MiB,
 } = {}) {
   const ready = createWeightedCache(maxBytes);
   const pending = new Map();
