@@ -137,7 +137,7 @@ export class QuadstreamLoader {
         { signal: controller.signal },
       );
       if (controller.signal.aborted) throw abortError();
-      return this.session.query(query);
+      return await this.session.queryAsync({ ...query, signal: controller.signal });
     } finally {
       if (this.latestRequest === controller) this.latestRequest = undefined;
     }

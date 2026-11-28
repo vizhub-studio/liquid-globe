@@ -1,8 +1,9 @@
+import { runSync, runCooperative, type CooperativeOptions, type Work } from "./cooperative.js";
 import { assertBounds } from "./geometry.js";
-import { buildTopology } from "./topology.js";
-import { buildSparseQuadtree } from "./quadtree.js";
+import { buildPlanarTopologySteps } from "./topology.js";
+import { buildSparseQuadtreeSteps } from "./quadtree.js";
 import { createSpatialIndex } from "./spatial-index.js";
-import { buildArcTrees, reconstructFeature } from "./reconstruct.js";
+import { buildArcTreeSteps, reconstructFeatureSteps } from "./reconstruct.js";
 import type {
   FeatureCollection,
   QueryOptions,
@@ -11,6 +12,19 @@ import type {
   Topology,
 } from "./types.js";
 import type { BlgTree } from "./blg.js";
+
+interface PreparedPlanar {
+  topology: Topology;
+  quadtree: SparseQuadtree;
+  arcTrees: BlgTree[];
+}
+function* preparePlanar(input: FeatureCollection, maxLevel: number): Work<PreparedPlanar> {
+  yield { stage: "Construct topology" };
+  const topology = yield* buildPlanarTopologySteps(input);
+  const quadtree = yield* buildSparseQuadtreeSteps(topology.vertices, topology.bounds, maxLevel);
+  const arcTrees = yield* buildArcTreeSteps(topology.arcs, quadtree.levelByVertexId, topology.vertices.map((v) => v.critical));
+  return { topology, quadtree, arcTrees };
+}
 
 export class QuadstreamDataset {
   readonly topology: Topology;
@@ -21,23 +35,23 @@ export class QuadstreamDataset {
   constructor(
     input: FeatureCollection,
     { maxLevel = 20 }: { maxLevel?: number } = {},
+    prepared?: PreparedPlanar,
   ) {
-    this.topology = buildTopology(input);
-    this.quadtree = buildSparseQuadtree(
-      this.topology.vertices,
-      this.topology.bounds,
-      maxLevel,
-    );
-    this.arcTrees = buildArcTrees(
-      this.topology.arcs,
-      this.quadtree.levelByVertexId,
-      this.topology.vertices.map((v) => v.critical),
-    );
+    const state = prepared ?? runSync(preparePlanar(input, maxLevel));
+    this.topology = state.topology;
+    this.quadtree = state.quadtree;
+    this.arcTrees = state.arcTrees;
     this.featureIndex = createSpatialIndex(
       this.topology.features.map((f, i) => ({ bounds: f.bounds, value: i })),
     );
   }
   query(options: QueryOptions = {}): QueryResult {
+    return runSync(this.querySteps(options));
+  }
+  queryAsync(options: QueryOptions & CooperativeOptions = {}): Promise<QueryResult> {
+    return runCooperative(this.querySteps(options), options);
+  }
+  private *querySteps(options: QueryOptions): Work<QueryResult> {
     const level = options.level ?? this.quadtree.maxLevel - 1;
     if (!Number.isFinite(level) || level < 0 || level >= this.quadtree.maxLevel)
       throw new Error("Invalid query level");
@@ -56,22 +70,17 @@ export class QuadstreamDataset {
       else {
         // Viewport-independent decision: shared boundaries must render consistently
         // even when two viewports select different subsets of features.
-        globallyInvalid = this.topology.features.some(
-          (f) =>
-            !reconstructFeature(
-              f,
-              this.topology.arcs,
-              this.arcTrees,
-              level,
-              coords,
-            ).valid,
-        );
+        for (const f of this.topology.features) {
+          const result = yield* reconstructFeatureSteps(f, this.topology.arcs, this.arcTrees, level, coords);
+          if (!result.valid) { globallyInvalid = true; break; }
+        }
         this.validityCache.set(level, !globallyInvalid);
       }
     }
     let total = 0;
-    const results = selected.map((i) => {
-      const r = reconstructFeature(
+    const results: FeatureCollection["features"] = [];
+    for (const i of selected) {
+      const r = yield* reconstructFeatureSteps(
         this.topology.features[i]!,
         this.topology.arcs,
         this.arcTrees,
@@ -79,8 +88,8 @@ export class QuadstreamDataset {
         coords,
       );
       total += r.selectedVertices;
-      return r.feature;
-    });
+      results.push(r.feature);
+    }
     return {
       geojson: { type: "FeatureCollection", features: results },
       level,
@@ -96,4 +105,11 @@ export function buildQuadstream(
   options?: { maxLevel?: number },
 ): QuadstreamDataset {
   return new QuadstreamDataset(input, options);
+}
+
+/** Cooperative construction using the same topology and priority algorithms. */
+export async function buildQuadstreamAsync(input: FeatureCollection, options: {maxLevel?: number} & CooperativeOptions = {}): Promise<QuadstreamDataset> {
+  const prepared = await runCooperative(preparePlanar(input, options.maxLevel ?? 20), options);
+  options.signal?.throwIfAborted();
+  return new QuadstreamDataset(input, options, prepared);
 }

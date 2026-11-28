@@ -1,4 +1,4 @@
-export { buildQuadstream, QuadstreamDataset } from "./dataset.js";
+export { buildQuadstream, buildQuadstreamAsync, QuadstreamDataset } from "./dataset.js";
 export { buildTopology } from "./topology.js";
 export { buildSparseQuadtree, cellKey, cellAddress } from "./quadtree.js";
 export {

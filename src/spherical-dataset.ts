@@ -174,7 +174,7 @@ export interface SphericalQueryOptions {
    */
   collapsedRingPolicy?: CollapsedRingPolicy;
 }
-export interface SphericalInterruptOptions extends SphericalQueryOptions {
+export interface SphericalInterruptOptions extends SphericalQueryOptions, CooperativeOptions {
   shouldAbort?: () => boolean;
   yieldTurn?: () => Promise<void>;
   sliceMs?: number;
@@ -408,10 +408,15 @@ export class SphericalQuadstreamDataset {
       selectedVertices: results.reduce((n, r) => n + r.selectedVertices, 0),
     };
   }
+  async queryAsync(options: SphericalQueryOptions & CooperativeOptions = {}): Promise<QueryResult> {
+    const result = await this.queryInterruptible(options);
+    if (!result) throw new DOMException("Aborted", "AbortError");
+    return result;
+  }
   async queryInterruptible(
     options: SphericalInterruptOptions = {},
   ): Promise<QueryResult | null> {
-    const { shouldAbort, yieldTurn, sliceMs = 8 } = options;
+    const { shouldAbort, yieldTurn, sliceMs = 8, signal, onProgress } = options;
     const s = this.session(options), features = this.topology.features;
     function* steps(): Work<QueryResult | null> {
       const results: Run[] = [];
@@ -436,7 +441,7 @@ export class SphericalQuadstreamDataset {
       return finish(results, valid);
     }
     const finish = (results: Run[], valid: boolean) => this.formatResult(s, results, valid);
-    return runCooperative(steps(), { yieldTurn, sliceMs });
+    return runCooperative(steps(), { yieldTurn, sliceMs, signal, onProgress });
   }
 }
 export function buildSphericalQuadstream(
