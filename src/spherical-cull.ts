@@ -37,6 +37,10 @@ function forEachRingCoord(geometry: Geometry, fn: (point: Position) => void) {
   } else if (geometry.type === "MultiPolygon") {
     for (const poly of geometry.coordinates)
       for (const ring of poly) for (const pt of ring) fn(pt);
+  } else if (geometry.type === "LineString") {
+    for (const pt of geometry.coordinates) fn(pt);
+  } else if (geometry.type === "MultiLineString") {
+    for (const line of geometry.coordinates) for (const pt of line) fn(pt);
   }
 }
 
@@ -62,14 +66,6 @@ export function computeFeatureCap(feature: Feature): SphericalCap {
     sz += z;
     count++;
   });
-  // The original algorithm only visits polygon rings. Non-polygons must
-  // remain visible rather than being treated as a point at (0, 0).
-  if (
-    !count &&
-    feature.geometry.type !== "Polygon" &&
-    feature.geometry.type !== "MultiPolygon"
-  )
-    return { cx: 1, cy: 0, cz: 0, radiusRad: Math.PI };
   if (!count) return { cx: 1, cy: 0, cz: 0, radiusRad: 0 };
   const len = Math.hypot(sx, sy, sz);
   if (len < 1e-6) return { cx: 1, cy: 0, cz: 0, radiusRad: Math.PI };
@@ -85,6 +81,11 @@ export function computeFeatureCap(feature: Feature): SphericalCap {
     if (dot < minDot) minDot = dot;
   }
   const maxAngle = Math.acos(Math.max(-1, Math.min(1, minDot)));
+  // A cap below a hemisphere contains every minor arc between its vertices.
+  // Larger line caps are not geodesically convex: retain those conservatively.
+  if ((feature.geometry.type === "LineString" || feature.geometry.type === "MultiLineString") &&
+      maxAngle + CAP_MARGIN_RAD >= Math.PI / 2)
+    return { cx, cy, cz, radiusRad: Math.PI };
   return {
     cx,
     cy,
