@@ -305,4 +305,4 @@ const dataset = await buildQuadstream(source, {
 const frame = await dataset.query({ level: 5, signal: controller.signal });
 ```
 
-Use `AbortController.abort()` to cancel pending work. `onSlice` reports measured computation time, excluding time waiting for the next task. The time target is cooperative, not a hard bound. Session queries observe a consistent snapshot of loaded vertices. Accessors, low-level geometry helpers, and atomic partition ingestion are synchronous.
+Use `AbortController.abort()` to cancel pending work. `onSlice` reports measured computation time, excluding time waiting for the next task. The time target is cooperative, not a hard bound. Session queries observe a consistent snapshot of loaded vertices. Accessors, low-level geometry helpers, session construction, and atomic partition ingestion remain synchronous. Internal non-yielding references are not part of the package's TypeScript API.

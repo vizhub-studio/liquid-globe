@@ -423,10 +423,11 @@ export class SphericalQuadstreamDataset {
     if (!result) throw new DOMException("Aborted", "AbortError");
     return result;
   }
+  /** @internal Adapter for the demo's latest-view scheduler. */
   async queryInterruptible(
     options: SphericalInterruptOptions = {},
   ): Promise<QueryResult | null> {
-    const { shouldAbort, yieldTurn, sliceMs = 8, signal, onProgress, onSlice } = options;
+    const { shouldAbort, yieldTurn, sliceMs = 4, signal, onProgress, onSlice } = options;
     const s = this.session(options), features = this.topology.features;
     function* steps(): Work<QueryResult | null> {
       const results: Run[] = [];
