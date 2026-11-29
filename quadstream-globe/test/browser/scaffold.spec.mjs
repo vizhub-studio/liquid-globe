@@ -55,7 +55,7 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("rendering defaults and focused subdivisions opt-out", async ({ page }) => {
+test("rendering defaults and persisted focus opt-out", async ({ page }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   await page.goto(entry + "?fixture=1");
   await page.locator("#settings-toggle").click();
