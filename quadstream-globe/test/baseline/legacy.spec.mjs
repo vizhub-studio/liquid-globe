@@ -25,11 +25,8 @@ test("capture settled legacy views and observable geometry", async ({
   page,
   browser,
 }, testInfo) => {
-  await page.addInitScript(() =>
-    localStorage.setItem("quadstream-globe-nav", '{"smooth":false}'),
-  );
   const start = performance.now();
-  await page.goto("/examples/globe/index.html?fixture=1");
+  await page.goto("/examples/globe/index.html?fixture=1&smooth=0");
   await ready(page);
   const startupMs = performance.now() - start;
   const views = [];

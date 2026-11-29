@@ -17,7 +17,6 @@ import { anchorRotation, globeAnchor } from "./north-up.mjs";
 const RAD = Math.PI / 180;
 
 export const DEFAULT_PROJECTION = "orthographic";
-export const PROJECTION_STORAGE_KEY = "quadstream-globe-projection";
 
 // `extent` is the fitted unit extent [width, height] at scale 1. Null means
 // it is computed from the projected Sphere bounds.

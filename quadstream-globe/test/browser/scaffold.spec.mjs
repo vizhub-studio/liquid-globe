@@ -93,7 +93,7 @@ test("rendering defaults and bounded neighborhood controls reset on reload", asy
   await expect(blendMode).toHaveValue("overlay");
 });
 
-test("projection drop-down renders every projection and persists", async ({
+test("projection drop-down renders every projection and resets on reload", async ({
   page,
 }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
@@ -131,11 +131,90 @@ test("projection drop-down renders every projection and persists", async ({
       .toBeGreaterThan(before);
   }
   await select.selectOption("mercator");
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await page.reload();
-  await expect(globe).toHaveAttribute("data-projection", "mercator");
+  await expect(globe).toHaveAttribute("data-projection", "orthographic");
+  await page.locator("#settings-toggle").click();
+  await expect(select).toHaveValue("orthographic");
   await page.goto(entry + "?fixture=1&projection=equal-earth");
   await expect(globe).toHaveAttribute("data-projection", "equal-earth");
+  await page.reload();
+  await expect(globe).toHaveAttribute("data-projection", "equal-earth");
   expect(errors).toEqual([]);
+});
+
+test("navigation and subdivision settings reset on reload and ignore old storage", async ({
+  page,
+}) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(entry + "?fixture=1");
+  const smooth = page.locator("#smooth");
+  const sliders = [
+    ["adm1-threshold", "3", "4"],
+    ["adm2-threshold", "6", "8"],
+    ["nav-response", "300", "500"],
+    ["nav-damping", "1", "1.5"],
+    ["nav-zoom", "1", "2"],
+    ["nav-fly-pan", "600", "800"],
+    ["nav-fly-zoom", "1", "2"],
+    ["nav-drag", "5", "7"],
+  ];
+  const openSettings = async () => {
+    await page.locator("#settings-toggle").click();
+    await page.locator("#navigation summary").click();
+  };
+  const assertDefaults = async () => {
+    await expect(smooth).toBeChecked();
+    for (const [id, value] of sliders)
+      await expect(page.locator("#" + id)).toHaveValue(value);
+  };
+  await openSettings();
+  await assertDefaults();
+  await smooth.uncheck();
+  for (const [id, , value] of sliders) {
+    const control = page.locator("#" + id);
+    await control.fill(value);
+    await expect(control).toHaveValue(value);
+  }
+  await expect(smooth).not.toBeChecked();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  // Preferences left behind by older versions must not affect a fresh load.
+  const stale = {
+    "quadstream-globe-nav": '{"smooth":false,"response":500,"flyZoom":2}',
+    "quadstream-globe-subdivision-thresholds": '{"adm1":4,"adm2":8}',
+    "quadstream-globe-focused-subdivisions": "false",
+    "quadstream-globe-projection": "mercator",
+  };
+  await page.evaluate((entries) => {
+    for (const [key, value] of Object.entries(entries))
+      localStorage.setItem(key, value);
+  }, stale);
+  await page.reload();
+  await openSettings();
+  await assertDefaults();
+  await expect(page.locator("#focused-subdivisions")).toBeChecked();
+  await expect(page.locator("#projection")).toHaveValue("orthographic");
+  await expect(page.locator("#globe")).toHaveAttribute(
+    "data-projection",
+    "orthographic",
+  );
+  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(stale);
+});
+
+test("explicit URL overrides still apply to a fresh page", async ({ page }) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.goto(entry + "?fixture=1&smooth=0&focused=0");
+  await page.locator("#settings-toggle").click();
+  await page.locator("#navigation summary").click();
+  await expect(page.locator("#smooth")).not.toBeChecked();
+  await expect(page.locator("#focused-subdivisions")).not.toBeChecked();
+  await page.goto(entry + "?fixture=1&smooth=1&focused=1");
+  await page.locator("#settings-toggle").click();
+  await page.locator("#navigation summary").click();
+  await expect(page.locator("#smooth")).toBeChecked();
+  await expect(page.locator("#focused-subdivisions")).toBeChecked();
 });
 
 test("focused navigation admits only the selected US state county mesh", async ({

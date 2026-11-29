@@ -53,9 +53,9 @@ is moving. While moving, land is resampled more coarsely without its outline,
 and a slow draw is followed by a skipped one; the settled frame is always full
 quality. The collapsed
 **Navigation** panel has sliders for response time, damping ratio, zoom
-sensitivity, and a smooth toggle. Settings persist in localStorage
-(`quadstream-globe-nav`). `?smooth=0|1` overrides smoothing, and
-`prefers-reduced-motion` disables it.
+sensitivity, and a smooth toggle. All settings start fresh on each page load;
+changes apply only to the current page. `?smooth=0|1` overrides smoothing, and
+`prefers-reduced-motion` disables it by default.
 
 Keyboard flight uses force-based dynamics, `v' = a - γv`, integrated exactly
 by `stepThrust` (drag must be > 0): ←/→/↑/↓ thrust laterally (north-up, diagonals
@@ -71,8 +71,8 @@ orthographic globe is the default and keeps its original code paths. The
 other options are Equal Earth, Natural Earth, Mercator, Equirectangular
 (all north-up "world" maps) and Stereographic (a "globe" projection with
 `clipAngle(142)`). They all come from d3-geo core, so there are no new
-dependencies. The choice persists in localStorage
-(`quadstream-globe-projection`), and `?projection=<id>` overrides it.
+dependencies. The choice resets to orthographic on each page load unless
+`?projection=<id>` explicitly overrides it.
 
 The spherical quadtree, BLG trees and queries are projection-independent,
 so switching projection only changes the view. It keeps the centre
