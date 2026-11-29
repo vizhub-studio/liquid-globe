@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const port = String(process.env.PORT ?? 5173);
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const log = join(tmpdir(), "quadstream-dev.log");
+const log = join(tmpdir(), "liquid-globe-dev.log");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function listeners() {

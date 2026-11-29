@@ -21,7 +21,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
       - run: node examples/hello.mjs
-      - run: node bin/quadstream.mjs --help
+      - run: node bin/liquid-globe.mjs --help
       - run: npm run test:package
       - name: Verify bundled browser executables
         run: |

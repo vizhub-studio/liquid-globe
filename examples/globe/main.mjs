@@ -646,7 +646,7 @@ async function init() {
       },
       onFrame: (f) => {
         frame = f;
-        if ($("mode").value === "quadstream")
+        if ($("mode").value === "liquid-globe")
           setStatus(
             (f.level === latest.target ? "Ready" : "Refining geometry…") +
               " · LOD " +
@@ -664,7 +664,7 @@ async function init() {
         schedule();
       },
       onError: (e) => {
-        if ($("mode").value === "quadstream") error(e);
+        if ($("mode").value === "liquid-globe") error(e);
       },
     });
     const mini = await current.query(MIN_AUTO_LEVEL);

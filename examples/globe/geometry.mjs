@@ -1,6 +1,6 @@
-import { buildSphericalQuadstreamSync } from "../../dist/spherical-dataset.js";
+import { buildSphericalLiquidGlobeSync } from "../../dist/spherical-dataset.js";
 import {
-  buildSphericalQuadstream,
+  buildSphericalLiquidGlobe,
   sphericalConnectedComponents,
   canonicalLonLat,
   buildRobustSphericalGroups,
@@ -189,7 +189,7 @@ export function createGlobeGeometry(original, d3, { maxLevel = 20 } = {}) {
           ALWAYS_VISIBLE_COUNTRY_NAMES.has(original.properties?.name)
         );
       });
-      const engine = buildSphericalQuadstreamSync(input, {
+      const engine = buildSphericalLiquidGlobeSync(input, {
         maxLevel,
         alwaysVisiblePolygons: alwaysVisiblePolygons(
           { features: retained },
@@ -244,7 +244,7 @@ export async function createGlobeGeometryAsync(
             features[indices[j]].properties?.name,
           ),
       );
-      const engine = await buildSphericalQuadstream(input, {
+      const engine = await buildSphericalLiquidGlobe(input, {
         maxLevel,
         alwaysVisiblePolygons: alwaysVisiblePolygons(
           { features: retained },

@@ -1,4 +1,4 @@
-import { buildSphericalQuadstream, canonicalLonLat } from "../../dist/index.js";
+import { buildSphericalLiquidGlobe, canonicalLonLat } from "../../dist/index.js";
 import { internalBoundaryMeshAsync } from "./regional-geometry.mjs";
 import { geoPacksObject } from "./geopacks.mjs";
 import { createRegionalFrameCache, MiB } from "./geometry-cache.mjs";
@@ -10,8 +10,8 @@ import { receiveSource } from "./source-client.mjs";
 // the requested maxLevel is exhausted the priority builder fails explicitly.
 // Let the library reuse the built topology and grow the resolution instead of
 // dropping the whole region.
-export function buildRegionalQuadstream(features, options = {}) {
-  return buildSphericalQuadstream(
+export function buildRegionalLiquidGlobe(features, options = {}) {
+  return buildSphericalLiquidGlobe(
     { type: "FeatureCollection", features },
     { ...options, escalateCapacity: true },
   );
@@ -109,7 +109,7 @@ export function installSharedRegionalWorker(topojson) {
               geometry: { type: "LineString", coordinates },
             });
         }
-        const engine = await buildRegionalQuadstream(features, {
+        const engine = await buildRegionalLiquidGlobe(features, {
           signal,
           yieldTurn,
           onSlice,
