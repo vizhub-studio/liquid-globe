@@ -53,9 +53,9 @@ is moving. While moving, land is resampled more coarsely without its outline,
 and a slow draw is followed by a skipped one; the settled frame is always full
 quality. The collapsed
 **Navigation** panel has sliders for response time, damping ratio, zoom
-sensitivity, and a smooth toggle. Settings persist in localStorage
-(`quadstream-globe-nav`). `?smooth=0|1` overrides smoothing, and
-`prefers-reduced-motion` disables it.
+sensitivity, and a smooth toggle. All settings start fresh on each page load;
+changes apply only to the current page. `?smooth=0|1` overrides smoothing, and
+`prefers-reduced-motion` disables it by default.
 
 Keyboard flight uses force-based dynamics, `v' = a - γv`, integrated exactly
 by `stepThrust` (drag must be > 0): ←/→/↑/↓ thrust laterally (north-up, diagonals
