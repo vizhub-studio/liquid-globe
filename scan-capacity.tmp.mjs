@@ -43,14 +43,14 @@ for (const r of catalog.records) {
       }));
     let status = "ok20";
     try {
-      buildSphericalQuadstream(
+      await buildSphericalQuadstream(
         { type: "FeatureCollection", features },
         { maxLevel: 20 },
       );
     } catch (e) {
       status = "FAIL20:" + e.message;
       try {
-        buildSphericalQuadstream(
+        await buildSphericalQuadstream(
           { type: "FeatureCollection", features },
           { maxLevel: 25 },
         );

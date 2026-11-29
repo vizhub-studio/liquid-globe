@@ -1,5 +1,7 @@
+import { buildSphericalQuadstreamSync } from "../../dist/spherical-dataset.js";
 import {
   buildSphericalQuadstream,
+  sphericalConnectedComponents,
   canonicalLonLat,
   buildRobustSphericalGroups,
 } from "../../dist/index.js";
@@ -187,14 +189,14 @@ export function createGlobeGeometry(original, d3, { maxLevel = 20 } = {}) {
           ALWAYS_VISIBLE_COUNTRY_NAMES.has(original.properties?.name)
         );
       });
-      const engine = buildSphericalQuadstream(input, {
+      const engine = buildSphericalQuadstreamSync(input, {
         maxLevel,
         alwaysVisiblePolygons: alwaysVisiblePolygons(
           { features: retained },
           d3,
         ),
       });
-      const full = engine.query({ level: maxLevel - 1 }).geojson.features;
+      const full = engine.querySync({ level: maxLevel - 1 }).geojson.features;
       if (!full.every((f, j) => d3Compatible(work[indices[j]], f, d3, true)))
         throw new Error("D3 full-detail oracle disagrees");
       return { indices, engine };
@@ -202,12 +204,68 @@ export function createGlobeGeometry(original, d3, { maxLevel = 20 } = {}) {
       return { indices, error: String(e.message ?? e) };
     }
   }
-  const {
-    groups,
-    working: work,
-    unavailable,
-    reasons: allReasons,
-  } = buildRobustSphericalGroups(original, { build, repair: repairGeometry });
+  const prepared = buildRobustSphericalGroups(original, { build, repair: repairGeometry });
+  return globeFromPrepared(original, d3, maxLevel, start, sourceVertices, prepared);
+}
+
+// The published globe uses cooperative construction. Recovery keeps the same
+// grouping and validation rules as the synchronous reference path.
+export async function createGlobeGeometryAsync(original, d3, { maxLevel = 20, signal, yieldTurn, onProgress } = {}) {
+  const start = clock(), features = original.features, sourceVertices = vertexCount(original);
+  const work = [...features], all = features.map((_, i) => i);
+  async function build(indices) {
+    signal?.throwIfAborted();
+    try {
+      const input = { type: "FeatureCollection", features: indices.map((i) => ({ ...clean(work[i]), id: String(i) })) };
+      const retained = input.features.filter((f, j) => ALWAYS_VISIBLE_COUNTRY_IDS.has(String(features[indices[j]].id)) || ALWAYS_VISIBLE_COUNTRY_NAMES.has(features[indices[j]].properties?.name));
+      const engine = await buildSphericalQuadstream(input, { maxLevel, alwaysVisiblePolygons: alwaysVisiblePolygons({features:retained},d3), signal, yieldTurn, onProgress });
+      onProgress?.({stage:"Check full-detail geometry"});
+      const selected = await engine.queryInterruptible({level:maxLevel-1,shouldAbort:()=>Boolean(signal?.aborted),yieldTurn,sliceMs:4});
+      signal?.throwIfAborted();
+      if (!selected || !selected.geojson.features.every((f,j)=>d3Compatible(work[indices[j]],f,d3,true))) throw new Error("D3 full-detail oracle disagrees");
+      return {indices,engine};
+    } catch(error) {
+      signal?.throwIfAborted();
+      return {indices,error:String(error.message??error)};
+    }
+  }
+  let groups = [await build(all)];
+  if (groups[0].error && all.length > 1) {
+    try {
+      const singletonGroups = [];
+      for (const i of all) {
+        onProgress?.({stage:"Recover source groups",completed:i,total:all.length});
+        let g = await build([i]);
+        if (g.error) {
+          const originalFeature = features[i], fixed = repairGeometry(originalFeature.geometry);
+          if (fixed.changed) {
+            work[i] = {...originalFeature,geometry:fixed.geometry};
+            const retry = await build([i]);
+            if (retry.error) work[i] = originalFeature;
+            else g = retry;
+          }
+        }
+        singletonGroups.push(g);
+      }
+      const invalid = singletonGroups.filter((g)=>g.error), valid = all.filter((i)=>!singletonGroups[i].error);
+      groups = [...(valid.length ? [await build(valid)] : []),...invalid];
+      const connected = sphericalConnectedComponents(features), failed = new Set(invalid.flatMap((g)=>g.indices));
+      if (groups.some((g)=>g.error && g.indices.length>1) || connected.some((c)=>c.some((i)=>failed.has(i)) && c.some((i)=>!failed.has(i)))) {
+        const recovered = [];
+        for (const indices of connected) recovered.push(await build(indices));
+        groups = recovered;
+      }
+    } catch {
+      signal?.throwIfAborted();
+      // Retain the last complete grouping if recovery fails.
+    }
+  }
+  signal?.throwIfAborted();
+  const prepared = {groups,working:work,unavailable:groups.filter((g)=>g.error).reduce((n,g)=>n+g.indices.length,0),reasons:[...new Set(groups.flatMap((g)=>g.error?[g.error]:[]))]};
+  return globeFromPrepared(original,d3,maxLevel,start,sourceVertices,prepared);
+}
+function globeFromPrepared(original, d3, maxLevel, start, sourceVertices, { groups, working: work, unavailable, reasons: allReasons }) {
+  const features = original.features;
   const buildMs = clock() - start,
     cache = new Map(),
     reasons = allReasons.slice(0, 4);
@@ -306,7 +364,7 @@ export function createGlobeGeometry(original, d3, { maxLevel = 20 } = {}) {
       }
       applyGroup(
         g,
-        g.engine.query({ level, collapsedRingPolicy: "drop" }),
+        g.engine.querySync({ level, collapsedRingPolicy: "drop" }),
         level,
         out,
         stats,

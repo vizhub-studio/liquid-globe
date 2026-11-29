@@ -3,7 +3,8 @@
 // Usage: node scripts/measure-tree-islands.mjs [110m|50m]
 import { readFileSync } from "node:fs";
 import * as topojson from "topojson-client";
-import { buildSphericalQuadstream } from "../dist/index.js";
+// Benchmark the synchronous reference, excluding cooperative scheduling overhead.
+import { buildSphericalQuadstreamSync as buildSphericalQuadstream } from "../dist/spherical-dataset.js";
 import { decodeCountries } from "../examples/globe/geometry.mjs";
 
 const atlas = process.argv[2] ?? "50m";
@@ -43,7 +44,7 @@ const time = (opts) =>
   median(
     Array.from({ length: 5 }, () => {
       const t = performance.now();
-      engine.query(opts);
+      engine.querySync(opts);
       return performance.now() - t;
     }),
   );
@@ -51,8 +52,8 @@ console.log(
   "level | polys restore->drop | vertices restore->drop | ms restore->drop | hiddenRings | promotedArcs",
 );
 for (const level of [4, 5, 6, 7, 8]) {
-  const a = engine.query({ level }),
-    b = engine.query({ level, collapsedRingPolicy: "drop" });
+  const a = engine.querySync({ level }),
+    b = engine.querySync({ level, collapsedRingPolicy: "drop" });
   console.log(
     `${level} | ${polys(a.geojson)} -> ${polys(b.geojson)} | ${a.selectedVertices} -> ${b.selectedVertices} | ${time({ level }).toFixed(1)} -> ${time({ level, collapsedRingPolicy: "drop" }).toFixed(1)} | ${b.hiddenRings} | ${a.promotedArcs} -> ${b.promotedArcs}`,
   );

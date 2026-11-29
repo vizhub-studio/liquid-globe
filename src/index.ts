@@ -17,6 +17,7 @@ export {
   partitionsWithVerticesInBounds,
 } from "./partition.js";
 export { QuadstreamSession } from "./session.js";
+export type { SessionQueryResult } from "./session.js";
 export { QuadstreamLoader, fetchFromBundle } from "./loader.js";
 export type { PartitionFetcher, LoaderOptions } from "./loader.js";
 export {
@@ -124,3 +125,5 @@ export type {
   SphericalLineStats,
   SphericalLineResult,
 } from "./spherical-line.js";
+
+export type { CooperativeOptions, WorkProgress } from "./cooperative.js";

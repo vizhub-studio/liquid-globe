@@ -66,7 +66,7 @@ function vertex(id, x, y, critical = false) {
   return { id, x, y, critical };
 }
 
-test("exact longitude seam and pole aliases, without snapping neighboring positions", () => {
+test("exact longitude seam and pole aliases, without snapping neighboring positions", async () => {
   assert.deepEqual(canonicalLonLat([180, -0]), [-180, 0]);
   assert.deepEqual(canonicalLonLat([-180, 0]), [-180, 0]);
   assert.deepEqual(canonicalLonLat([123, 90]), [0, 90]);
@@ -74,7 +74,7 @@ test("exact longitude seam and pole aliases, without snapping neighboring positi
   assert.notDeepEqual(canonicalLonLat([179.999999, 0]), [-180, 0]);
   assert.deepEqual(lonLatVector([20, 90]), [0, 0, 1]);
 });
-test("reject invalid geographic coordinates and extra dimensions", () => {
+test("reject invalid geographic coordinates and extra dimensions", async () => {
   for (const v of [
     [181, 0],
     [0, 91],
@@ -88,7 +88,7 @@ test("reject invalid geographic coordinates and extra dimensions", () => {
   ])
     assert.throws(() => canonicalLonLat(v), /longitude|geographic/i);
 });
-test("angular distance is in radians across seam, poles, and antipodes", () => {
+test("angular distance is in radians across seam, poles, and antipodes", async () => {
   assert.ok(
     Math.abs(angularDistance([179, 0], [-179, 0]) - (2 * Math.PI) / 180) <
       1e-12,
@@ -97,7 +97,7 @@ test("angular distance is in radians across seam, poles, and antipodes", () => {
   assert.ok(Math.abs(angularDistance([0, 0], [180, 0]) - Math.PI) < 1e-12);
   assert.equal(angularDistance([0, 90], [99, 90]), 0);
 });
-test("six face centers and deterministic face tie ownership", () => {
+test("six face centers and deterministic face tie ownership", async () => {
   for (const [p, face] of [
     [[0, 0], "+X"],
     [[180, 0], "-X"],
@@ -124,7 +124,7 @@ test("six face centers and deterministic face tie ownership", () => {
   for (const l of [-1, 26, 0.1, NaN])
     assert.throws(() => sphericalCellAddress([0, 0], l));
 });
-test("exact cardinal vectors and center cells at all supported depths", () => {
+test("exact cardinal vectors and center cells at all supported depths", async () => {
   const cases = [
     [[0, 0], [1, 0, 0], "+X"],
     [[180, 0], [-1, 0, 0], "-X"],
@@ -144,7 +144,7 @@ test("exact cardinal vectors and center cells at all supported depths", () => {
     }
   }
 });
-test("cardinal meridians stay exact away from equator without snapping neighbors", () => {
+test("cardinal meridians stay exact away from equator without snapping neighbors", async () => {
   for (const lat of [-60, -10, 10, 60]) {
     for (const lon of [-180, -90, 0, 90, 180]) {
       const v = lonLatVector([lon, lat]);
@@ -164,7 +164,7 @@ test("cardinal meridians stay exact away from equator without snapping neighbors
   assert.equal(sphericalCellAddress([-180 + delta, 0], 25).i, 2 ** 24 - 1);
   assert.equal(sphericalCellAddress([180 - delta, 0], 25).i, 2 ** 24);
 });
-test("cell ancestry at every depth and valid cube indices", () => {
+test("cell ancestry at every depth and valid cube indices", async () => {
   for (const p of [
     [-180, 0],
     [45, 45],
@@ -183,7 +183,7 @@ test("cell ancestry at every depth and valid cube indices", () => {
     }
   }
 });
-test("deterministic occupancy and critical precedence independent of input order", () => {
+test("deterministic occupancy and critical precedence independent of input order", async () => {
   const vs = [
     vertex(0, 0, 0),
     vertex(1, 1, 0, true),
@@ -197,7 +197,7 @@ test("deterministic occupancy and critical precedence independent of input order
   assert.ok(a.levelByVertexId[0] > 0);
   assert.equal(new Set(a.cells.map((c) => c.key)).size, vs.length);
 });
-test("capacity, duplicate aliases, duplicate IDs and bad levels fail explicitly", () => {
+test("capacity, duplicate aliases, duplicate IDs and bad levels fail explicitly", async () => {
   assert.throws(
     () => buildSphericalPriorities([vertex(0, 0, 0), vertex(1, 1, 0)], 1),
     /capacity/i,
@@ -214,7 +214,7 @@ test("capacity, duplicate aliases, duplicate IDs and bad levels fail explicitly"
   for (const n of [0, 27, NaN, 1.5])
     assert.throws(() => buildSphericalPriorities([], n));
 });
-test("seeded globally distributed occupancy accounts for every vertex", () => {
+test("seeded globally distributed occupancy accounts for every vertex", async () => {
   let state = 137;
   const random = () =>
     (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 2 ** 32;
@@ -233,7 +233,7 @@ test("seeded globally distributed occupancy accounts for every vertex", () => {
   for (const c of a.cells) assert.equal(a.levelByVertexId[c.vertexId], c.level);
   assert.deepEqual(a, buildSphericalPriorities(vs));
 });
-test("great-circle paths reject ambiguous antipodal and zero-length edges", () => {
+test("great-circle paths reject ambiguous antipodal and zero-length edges", async () => {
   assert.equal(
     validGreatCirclePath([
       [0, 0],
@@ -271,7 +271,7 @@ test("great-circle paths reject ambiguous antipodal and zero-length edges", () =
     true,
   );
 });
-test("dateline and polar rings preserve D3 small-interior winding and complements", () => {
+test("dateline and polar rings preserve D3 small-interior winding and complements", async () => {
   for (const ring of [dateline, pole, shell]) {
     const signature = sphericalPolygonSignature([ring]);
     assert.deepEqual(signature.signs, [-1]);
@@ -286,7 +286,7 @@ test("dateline and polar rings preserve D3 small-interior winding and complement
     assert.equal(validSphericalPolygon([ring], signature), true);
   }
 });
-test("removing the Bahamas island vertex flips its spherical complement", () => {
+test("removing the Bahamas island vertex flips its spherical complement", async () => {
   const ring = [
     [-77.79137791377913, 27.03920007016424],
     [-76.99936999369993, 26.590672040281262],
@@ -301,7 +301,7 @@ test("removing the Bahamas island vertex flips its spherical complement", () => 
   assert.equal(validSphericalPolygon([ring], signature), true);
   assert.equal(validSphericalPolygon([simplified], signature), false);
 });
-test("spherical holes must be contained, oppositely oriented and disjoint", () => {
+test("spherical holes must be contained, oppositely oriented and disjoint", async () => {
   assert.equal(validSphericalPolygon([shell, hole]), true);
   assert.equal(validSphericalPolygon([shell, [...hole].reverse()]), false);
   const outside = hole.map(([x, y]) => [x + 35, y]);
@@ -312,7 +312,7 @@ test("spherical holes must be contained, oppositely oriented and disjoint", () =
   );
   assert.equal(validSphericalPolygon([[...shell].reverse(), hole]), false);
 });
-test("invalid crossing, repeated vertex, adjacent overlap and ambiguous hemisphere are rejected", () => {
+test("invalid crossing, repeated vertex, adjacent overlap and ambiguous hemisphere are rejected", async () => {
   for (const ring of [
     [
       [-10, -10],
@@ -350,15 +350,15 @@ test("invalid crossing, repeated vertex, adjacent overlap and ambiguous hemisphe
   ])
     assert.equal(validSphericalPolygon([ring]), false);
 });
-test("spherical full detail preserves source ring direction, ID and metadata", () => {
+test("spherical full detail preserves source ring direction, ID and metadata", async () => {
   const input = fc(
     feature(polygon(dateline), 7, { name: "seam" }),
     feature(polygon(pole), "north", null),
   );
   const snapshot = structuredClone(input);
-  const d = buildSphericalQuadstream(input);
+  const d = (await buildSphericalQuadstream(input));
   assert.equal(d.coordinateMode, "spherical-d3");
-  const q = d.query();
+  const q = (await d.query());
   assert.equal(q.usedFallback, false);
   assert.equal(q.geojson.features[0].id, 7);
   assert.deepEqual(q.geojson.features[0].properties, { name: "seam" });
@@ -370,13 +370,13 @@ test("spherical full detail preserves source ring direction, ID and metadata", (
     );
   assert.deepEqual(input, snapshot);
 });
-test("seam aliases intern one shared vertex and reverse-directed shared arcs", () => {
-  const d = buildSphericalQuadstream(
+test("seam aliases intern one shared vertex and reverse-directed shared arcs", async () => {
+  const d = (await buildSphericalQuadstream(
     fc(
       feature(line([170, 0], [180, 0], [-170, 0]), "east"),
       feature(line([-170, 0], [-180, 0], [170, 0]), "west"),
     ),
-  );
+  ));
   assert.equal(d.topology.vertices.length, 3);
   assert.equal(d.topology.arcs.length, 1);
   assert.equal(
@@ -384,14 +384,14 @@ test("seam aliases intern one shared vertex and reverse-directed shared arcs", (
     -d.topology.features[1].paths[0].arcs[0],
   );
   for (let l = 0; l < d.priorities.maxLevel; l++) {
-    const [a, b] = d.query({ level: l }).geojson.features;
+    const [a, b] = (await d.query({ level: l })).geojson.features;
     assert.deepEqual(
       a.geometry.coordinates,
       [...b.geometry.coordinates].reverse(),
     );
   }
 });
-test("shared polygon boundaries remain identical at every level and BLG selections nest", () => {
+test("shared polygon boundaries remain identical at every level and BLG selections nest", async () => {
   const east = [
     [0, 0],
     [0, 5],
@@ -408,9 +408,9 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
     [0, 0],
     [-10, 0],
   ];
-  const d = buildSphericalQuadstream(
+  const d = (await buildSphericalQuadstream(
     fc(feature(polygon(east), "east"), feature(polygon(west), "west")),
-  );
+  ));
   const trees = d.arcTrees;
   for (const tree of trees) {
     assertBlgInvariants(tree);
@@ -430,7 +430,7 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
       .filter((p, i, a) => a.indexOf(p) === i)
       .sort();
   for (let l = 0; l < d.priorities.maxLevel; l++) {
-    const [a, b] = d.query({ level: l }).geojson.features;
+    const [a, b] = (await d.query({ level: l })).geojson.features;
     assert.deepEqual(
       border(a.geometry.coordinates[0]),
       border(b.geometry.coordinates[0]),
@@ -439,14 +439,14 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
     assert.ok(validSphericalPolygon(b.geometry.coordinates));
   }
 });
-test("preprocessing retains vertices needed for valid coarse spherical geometry", () => {
-  const d = buildSphericalQuadstream(
+test("preprocessing retains vertices needed for valid coarse spherical geometry", async () => {
+  const d = (await buildSphericalQuadstream(
     fc(
       feature(line([0, 0], [90, 0], [180, 0]), "long"),
       feature(line([90, -10], [90, 10]), "critical"),
     ),
-  );
-  const coarse = d.query({ level: 0 });
+  ));
+  const coarse = (await d.query({ level: 0 }));
   assert.equal(coarse.usedFallback, false);
   assert.equal(coarse.valid, true);
   assert.equal(coarse.promotedArcs, 0);
@@ -456,12 +456,12 @@ test("preprocessing retains vertices needed for valid coarse spherical geometry"
     [90, 0],
     [-180, 0],
   ]);
-  assert.equal(d.query({ level: 0.5 }).valid, true);
-  assert.equal(d.query().promotedArcs, 0);
-  assert.equal(d.query().usedFallback, false);
+  assert.equal((await d.query({ level: 0.5 })).valid, true);
+  assert.equal((await d.query()).promotedArcs, 0);
+  assert.equal((await d.query()).usedFallback, false);
 });
-test("multipolygon and multiline retain structure at every level", () => {
-  const d = buildSphericalQuadstream(
+test("multipolygon and multiline retain structure at every level", async () => {
+  const d = (await buildSphericalQuadstream(
     fc(
       feature(
         { type: "MultiPolygon", coordinates: [[shell, hole], [dateline]] },
@@ -484,9 +484,9 @@ test("multipolygon and multiline retain structure at every level", () => {
         "l",
       ),
     ),
-  );
+  ));
   for (let l = 0; l < d.priorities.maxLevel; l++) {
-    const result = d.query({ level: l }),
+    const result = (await d.query({ level: l })),
       [p, m] = result.geojson.features;
     assert.equal(p.geometry.coordinates.length, 2);
     assert.equal(p.geometry.coordinates[0].length, 2);
@@ -496,20 +496,20 @@ test("multipolygon and multiline retain structure at every level", () => {
     }
   }
 });
-test("unsupported bounds and disabled validation fail closed", () => {
-  const d = buildSphericalQuadstream(fc(feature(polygon(shell))));
+test("unsupported bounds and disabled validation fail closed", async () => {
+  const d = (await buildSphericalQuadstream(fc(feature(polygon(shell)))));
   for (const opts of [
     { bounds: [0, 0, 1, 1] },
     { validate: false },
     { level: -1 },
     { level: 20 },
   ])
-    assert.throws(() => d.query(opts));
-  assert.throws(() =>
-    buildSphericalQuadstream(fc(feature(line([0, 0], [180, 0])))),
+    await assert.rejects(async () => (await d.query(opts)));
+  await assert.rejects(async () =>
+    (await buildSphericalQuadstream(fc(feature(line([0, 0], [180, 0]))))),
   );
 });
-test("named transformed TopoJSON object, signed arcs, metadata and seam canonicalization", () => {
+test("named transformed TopoJSON object, signed arcs, metadata and seam canonicalization", async () => {
   const topo = {
     type: "Topology",
     transform: { scale: [1, 1], translate: [-180, 0] },
@@ -547,22 +547,22 @@ test("named transformed TopoJSON object, signed arcs, metadata and seam canonica
   ]);
   assert.equal(input.features[0].id, 5);
   assert.deepEqual(input.features[0].properties, { x: 1 });
-  assert.equal(buildSphericalQuadstream(input).topology.arcs.length, 1);
+  assert.equal((await buildSphericalQuadstream(input)).topology.arcs.length, 1);
   assert.throws(() => importSphericalTopoJSON(topo, "missing"), /unknown/i);
   assert.throws(() => importSphericalTopoJSON(topo, "ignored"), /unsupported/i);
 });
-test("planar defaults, unrestricted coordinates and v1 partition roundtrip unchanged", () => {
+test("planar defaults, unrestricted coordinates and v1 partition roundtrip unchanged", async () => {
   const input = fc(feature(line([1000, 1000], [1100, 1050], [1200, 1000])));
-  const d = buildQuadstream(input);
+  const d = (await buildQuadstream(input));
   const { manifest, partitions } = exportPartitions(d);
   assert.equal(manifest.version, 1);
   const session = new QuadstreamSession(manifest);
   for (const [key, bytes] of partitions) session.load(key, bytes);
   assert.deepEqual(
-    session.query({ level: manifest.maxLevel - 1 }).geojson,
-    d.query().geojson,
+    (await session.query({ level: manifest.maxLevel - 1 })).geojson,
+    (await d.query()).geojson,
   );
-  assert.throws(() => buildSphericalQuadstream(input));
+  await assert.rejects(async () => (await buildSphericalQuadstream(input)));
   const t = {
     type: "Topology",
     arcs: [

@@ -1,3 +1,5 @@
+import { runSync, type Work } from "./cooperative.js";
+
 /** Ordered min-Cartesian tree over vertex priorities; inorder restores exact input order. */
 export interface BlgNode {
   position: number;
@@ -21,10 +23,14 @@ export function buildBlgTree(
   levels: readonly number[],
   randomValues?: readonly number[],
 ): BlgTree {
+  return runSync(buildBlgTreeSteps(levels, randomValues));
+}
+export function* buildBlgTreeSteps(levels: readonly number[], randomValues?: readonly number[]): Work<BlgTree> {
   if (randomValues && randomValues.length !== levels.length)
     throw new Error("BLG random values must match priorities");
   const stack: BlgNode[] = [];
   for (let position = 0; position < levels.length; position++) {
+    if (position % 512 === 0) yield undefined;
     const level = levels[position]!;
     if (!Number.isFinite(level) || level < 0)
       throw new Error("BLG priorities must be nonnegative and finite");
@@ -46,6 +52,9 @@ export function buildBlgTree(
 }
 /** Iterative inorder traversal: no recursion depth limitation. */
 export function selectBlgPositions(tree: BlgTree, maxLevel: number): number[] {
+  return runSync(selectBlgPositionSteps(tree, maxLevel));
+}
+export function* selectBlgPositionSteps(tree: BlgTree, maxLevel: number): Work<number[]> {
   if (!Number.isFinite(maxLevel) && maxLevel !== Infinity)
     throw new Error("Invalid selection level");
   if (maxLevel < 0) throw new Error("Invalid selection level");
@@ -56,13 +65,15 @@ export function selectBlgPositions(tree: BlgTree, maxLevel: number): number[] {
     traversalLevel = fraction === 0 ? wholeLevel : partialLevel;
   const selected: number[] = [],
     stack: BlgNode[] = [];
-  let current = tree.root;
+  let current = tree.root, steps = 0;
   while (current || stack.length) {
     while (current && current.level <= traversalLevel) {
+      if (++steps % 512 === 0) yield undefined;
       stack.push(current);
       current = current.left;
     }
     if (!stack.length) break;
+    if (++steps % 512 === 0) yield undefined;
     const node = stack.pop()!;
     if (
       node.level <= wholeLevel ||

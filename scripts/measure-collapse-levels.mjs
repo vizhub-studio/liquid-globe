@@ -3,7 +3,8 @@
 // Usage: node scripts/measure-collapse-levels.mjs [110m|50m]
 import { readFileSync } from "node:fs";
 import * as topojson from "topojson-client";
-import { buildSphericalQuadstream } from "../dist/index.js";
+// Benchmark the synchronous reference, excluding cooperative scheduling overhead.
+import { buildSphericalQuadstreamSync as buildSphericalQuadstream } from "../dist/spherical-dataset.js";
 import { decodeCountries } from "../examples/globe/geometry.mjs";
 import { levelScale } from "../examples/globe/lod.mjs";
 

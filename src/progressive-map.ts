@@ -1,9 +1,10 @@
+import { assertBounds } from "./geometry.js";
 import { QuadstreamLoader } from "./loader.js";
 import type { QuadstreamSession } from "./session.js";
 import type { QueryOptions, Bounds } from "./types.js";
 export type MapQuery = Omit<QueryOptions, "validate">;
 export interface MapFrame {
-  result: ReturnType<QuadstreamSession["query"]>;
+  result: Awaited<ReturnType<QuadstreamSession["query"]>>;
   targetLevel: number;
   final: boolean;
   loadedPartitions: number;
@@ -90,9 +91,10 @@ export class ProgressiveMap implements ProgressiveMapClient {
         }
       }
     };
-    const emit = (level: number, final: boolean) => {
+    const emit = async (level: number, final: boolean) => {
       check();
-      const result = session.query({ level, bounds });
+      const result = await session.query({ level, bounds, signal });
+      check();
       if (final && !result.complete)
         throw new Error("Incomplete final geometry");
       onFrame({
@@ -106,19 +108,20 @@ export class ProgressiveMap implements ProgressiveMapClient {
     };
     try {
       session.missingKeys(target);
-      session.query({ level: target, bounds }); // validate bounds before fetching
+      if (bounds) assertBounds(bounds); // validate bounds before fetching
       for (const level of [...new Set([0, Math.floor(target / 2), target])]) {
         await ensure(level);
-        const global = session.query({ level });
+        const global = await session.query({ level, signal });
+        check();
         if (level === target) {
           if (!global.complete) {
-            emit(level, false);
+            await emit(level, false);
             await ensure(session.manifest.maxLevel - 1);
-            if (!session.query({ level }).complete)
+            if (!(await session.query({ level, signal })).complete)
               throw new Error("Incomplete global geometry");
           }
-          emit(level, true);
-        } else emit(level, false);
+          await emit(level, true);
+        } else await emit(level, false);
       }
     } finally {
       if (this.active === controller) this.active = undefined;

@@ -1,3 +1,4 @@
+import { runSync, type Work } from "./cooperative.js";
 import type { Position, Vertex } from "./types.js";
 import { simpleClosedRing, validPolygon, signedArea } from "./geometry.js";
 
@@ -139,6 +140,9 @@ export function buildSphericalPriorities(
   vertices: readonly Vertex[],
   maxLevel = 20,
 ): SphericalPriorities {
+  return runSync(buildSphericalPrioritiesSteps(vertices, maxLevel));
+}
+export function* buildSphericalPrioritiesSteps(vertices: readonly Vertex[], maxLevel = 20): Work<SphericalPriorities> {
   if (!Number.isInteger(maxLevel) || maxLevel < 1 || maxLevel > 26)
     throw new Error("maxLevel must be 1..26");
   interface Prepared {
@@ -186,7 +190,9 @@ export function buildSphericalPriorities(
     sides = Array.from({ length: maxLevel }, (_, level) => 2 ** level),
     cells: SphericalCell[] = [],
     levelByVertexId: number[] = [];
+  let processed = 0;
   for (const v of sorted) {
+    if (processed++ % 512 === 0) yield { stage: "Spherical priorities", completed: processed - 1, total: sorted.length };
     let found = false;
     for (let level = 0; level < maxLevel; level++) {
       const side = sides[level]!,

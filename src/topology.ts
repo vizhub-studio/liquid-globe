@@ -1,3 +1,4 @@
+import { runSync, type Work } from "./cooperative.js";
 import {
   assertPosition,
   boundsOf,
@@ -27,7 +28,10 @@ interface PendingFeature {
 }
 /** Exact coordinate topology: no implicit snapping, deduping almost-equal points, or antimeridian wrapping. */
 export function buildTopology(input: FeatureCollection): Topology {
-  return buildTopologyWithPolicy(input, {
+  return runSync(buildPlanarTopologySteps(input));
+}
+export function* buildPlanarTopologySteps(input: FeatureCollection): Work<Topology> {
+  return yield* buildTopologySteps(input, {
     position: assertPosition,
     ring: simpleClosedRing,
     polygon: validPolygon,
@@ -44,6 +48,9 @@ export function buildTopologyWithPolicy(
   input: FeatureCollection,
   policy: TopologyPolicy,
 ): Topology {
+  return runSync(buildTopologySteps(input, policy));
+}
+export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPolicy): Work<Topology> {
   if (
     !input ||
     input.type !== "FeatureCollection" ||
@@ -69,6 +76,7 @@ export function buildTopologyWithPolicy(
     return id;
   }
   for (let f = 0; f < input.features.length; f++) {
+    if (f % 32 === 0) yield { stage: "Topology features", completed: f, total: input.features.length };
     const feature = input.features[f]!;
     if (
       !feature ||
@@ -90,9 +98,13 @@ export function buildTopologyWithPolicy(
       throw new Error(`Unsupported geometry: ${type}`);
     const paths: RawPath[] = [],
       groups: number[][] = [];
-    function append(coords: Position[], closed: boolean): void {
+    function* append(coords: Position[], closed: boolean): Work<void> {
       if (!Array.isArray(coords)) throw new Error("Invalid coordinate path");
-      const pts = coords.map(policy.position);
+      const pts: Position[] = [];
+      for (let i = 0; i < coords.length; i++) {
+        if (i % 512 === 0) yield undefined;
+        pts.push(policy.position(coords[i]));
+      }
       if (closed) {
         if (
           pts.length >= 2 &&
@@ -115,8 +127,11 @@ export function buildTopologyWithPolicy(
         throw new Error(
           `Line requires >=2 distinct coordinates in feature ${featureId}`,
         );
-      const ids = pts.map(vertexId);
-      for (const id of ids) {
+      const ids: number[] = [];
+      for (let i = 0; i < pts.length; i++) {
+        if (i % 512 === 0) yield undefined;
+        const id = vertexId(pts[i]!);
+        ids.push(id);
         if (!featureIdsByVertex.has(id)) featureIdsByVertex.set(id, new Set());
         featureIdsByVertex.get(id)!.add(featureId);
       }
@@ -126,7 +141,7 @@ export function buildTopologyWithPolicy(
       const group: number[] = [];
       for (const ring of coordinates as Position[][]) {
         group.push(paths.length);
-        append(ring, true);
+        yield* append(ring, true);
       }
       if (
         !group.length ||
@@ -149,7 +164,7 @@ export function buildTopologyWithPolicy(
         const group: number[] = [];
         for (const ring of polygon) {
           group.push(paths.length);
-          append(ring, true);
+          yield* append(ring, true);
         }
         groups.push(group);
         if (
@@ -167,12 +182,12 @@ export function buildTopologyWithPolicy(
       }
       if (!groups.length) throw new Error(`Empty multipolygon: ${featureId}`);
     } else if (type === "LineString") {
-      append(coordinates as Position[], false);
+      yield* append(coordinates as Position[], false);
       groups.push([0]);
     } else {
       for (const line of coordinates as Position[][]) {
         const i = paths.length;
-        append(line, false);
+        yield* append(line, false);
         groups.push([i]);
       }
       if (!groups.length) throw new Error(`Empty multiline: ${featureId}`);
@@ -209,6 +224,7 @@ export function buildTopologyWithPolicy(
           vertices[path.ids[i]!]!.critical = true;
       }
       for (let i = 0; i < limit; i++) {
+        if (i % 512 === 0) yield undefined;
         const a = path.ids[i]!,
           b = path.ids[(i + 1) % n]!;
         if (a === b) continue;
@@ -223,7 +239,9 @@ export function buildTopologyWithPolicy(
       pathNumber++;
     }
   const incident = new Map<number, Set<string>>();
+  let edgeCount = 0;
   for (const [edge, owners] of edgeOwners) {
+    if (edgeCount++ % 512 === 0) yield undefined;
     const signature = [...owners].sort((a, b) => a - b).join(",");
     const [a, b] = edge.split(":").map(Number);
     for (const id of [a!, b!]) {
@@ -232,6 +250,7 @@ export function buildTopologyWithPolicy(
     }
   }
   for (const v of vertices) {
+    if (v.id % 512 === 0) yield undefined;
     const shapeCount = featureIdsByVertex.get(v.id)?.size ?? 0;
     if (
       shapeCount >= 3 ||
@@ -280,6 +299,7 @@ export function buildTopologyWithPolicy(
         total = raw.closed ? n : n - 1;
       let current = [ids[0]!];
       for (let i = 1; i <= total; i++) {
+        if (i % 512 === 0) yield undefined;
         const next = ids[i % n]!;
         current.push(next);
         if (vertices[next]!.critical || i === total) {

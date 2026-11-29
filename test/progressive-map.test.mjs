@@ -12,7 +12,7 @@ import {
 } from "../dist/index.js";
 import { schematic } from "../examples/progressive/fixture.mjs";
 import { WorkerMapClient } from "../examples/progressive/client.mjs";
-const bundle = exportPartitions(buildQuadstream(schematic, { maxLevel: 16 }), {
+const bundle = exportPartitions((await buildQuadstream(schematic, { maxLevel: 16 })), {
   fileDepth: 2,
 });
 const engine = (fetcher = fetchFromBundle(bundle), options = {}) =>
@@ -75,7 +75,7 @@ test("low level converges globally, even when viewport excludes invalid shapes",
     frames.push(f),
   );
   assert.equal(frames.at(-1).final, true);
-  assert.equal(e.loader.session.query({ level: 0 }).complete, true);
+  assert.equal((await e.loader.session.query({ level: 0 })).complete, true);
 });
 test("transient failure retries, persistent failure rejects", async () => {
   let calls = 0;
@@ -149,7 +149,7 @@ const bbox = (w, s, e, n) => ({
   getEast: () => e,
   getNorth: () => n,
 });
-test("MapLibre bounds use conservative global fallback for wrapping", () => {
+test("MapLibre bounds use conservative global fallback for wrapping", async () => {
   assert.deepEqual(
     mapLibreBounds(bbox(-10, -100, 10, 100)),
     [-10, -90, 10, 90],

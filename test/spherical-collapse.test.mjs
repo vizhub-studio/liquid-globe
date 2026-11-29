@@ -101,8 +101,8 @@ function selectedDistinct(ds, f, path, level) {
 }
 const LEVELS = Array.from({ length: 80 }, (_, i) => i * 0.25);
 
-test("ring activation level is exactly where the tree activates 3 distinct ring vertices", () => {
-  const ds = buildSphericalQuadstream(synthetic(), { maxLevel: 20 });
+test("ring activation level is exactly where the tree activates 3 distinct ring vertices", async () => {
+  const ds = (await buildSphericalQuadstream(synthetic(), { maxLevel: 20 }));
   ds.topology.features.forEach((f, i) =>
     f.paths.forEach((path, j) => {
       for (const level of LEVELS)
@@ -115,13 +115,13 @@ test("ring activation level is exactly where the tree activates 3 distinct ring 
   );
 });
 
-test("drop policy hides polygons per level, never reconstructing hidden ones, and is monotonic", () => {
+test("drop policy hides polygons per level, never reconstructing hidden ones, and is monotonic", async () => {
   const source = synthetic(),
-    ds = buildSphericalQuadstream(source, { maxLevel: 20 });
+    ds = (await buildSphericalQuadstream(source, { maxLevel: 20 }));
   let previous = new Set(),
     sawHidden = false;
   for (const level of LEVELS.filter((l) => l < 20)) {
-    const q = ds.query({ level, collapsedRingPolicy: "drop" });
+    const q = (await ds.query({ level, collapsedRingPolicy: "drop" }));
     assert.equal(q.valid, true);
     assert.equal(q.geojson.features.length, 3);
     const visible = new Set();
@@ -150,15 +150,15 @@ test("drop policy hides polygons per level, never reconstructing hidden ones, an
   assert.ok(sawHidden);
 });
 
-test("polygons appear as the level passes their activation and full detail is exactly the source", () => {
+test("polygons appear as the level passes their activation and full detail is exactly the source", async () => {
   const source = synthetic(),
-    ds = buildSphericalQuadstream(source, { maxLevel: 20 }),
-    islands = (level) =>
+    ds = (await buildSphericalQuadstream(source, { maxLevel: 20 })),
+    islands = async (level) =>
       polysOf(
-        ds.query({ level, collapsedRingPolicy: "drop" }).geojson.features[2]
+        (await ds.query({ level, collapsedRingPolicy: "drop" })).geojson.features[2]
           .geometry,
       ).length,
-    counts = LEVELS.filter((l) => l < 20).map(islands);
+    counts = await Promise.all(LEVELS.filter((l) => l < 20).map(islands));
   assert.equal(counts[0], 0);
   assert.equal(counts.at(-1), 3);
   assert.ok(
@@ -169,20 +169,20 @@ test("polygons appear as the level passes their activation and full detail is ex
     counts,
     [...counts].sort((a, b) => a - b),
   );
-  const full = ds.query({ level: 19, collapsedRingPolicy: "drop" });
+  const full = (await ds.query({ level: 19, collapsedRingPolicy: "drop" }));
   assert.equal(full.hiddenPolygons, 0);
   assert.equal(full.hiddenRings, 0);
-  assert.deepEqual(full.geojson, ds.query({ level: 19 }).geojson);
+  assert.deepEqual(full.geojson, (await ds.query({ level: 19 })).geojson);
 });
 
-test("hole and matching enclave share visibility; a hidden exterior suppresses its holes", () => {
-  const ds = buildSphericalQuadstream(synthetic(), { maxLevel: 20 }),
+test("hole and matching enclave share visibility; a hidden exterior suppresses its holes", async () => {
+  const ds = (await buildSphericalQuadstream(synthetic(), { maxLevel: 20 })),
     [country, enclave] = ds.topology.features;
   const holeAct = ds.ringActivation[0][country.groups[0][1]],
     enclaveAct = ds.ringActivation[1][enclave.groups[0][0]];
   assert.equal(holeAct, enclaveAct);
   for (const level of LEVELS.filter((l) => l < 20)) {
-    const q = ds.query({ level, collapsedRingPolicy: "drop" }),
+    const q = (await ds.query({ level, collapsedRingPolicy: "drop" })),
       rings = polysOf(q.geojson.features[0].geometry)[0]?.length ?? 0,
       enclaveShown = polysOf(q.geojson.features[1].geometry).length;
     assert.equal(rings === 2, enclaveShown === 1, `at ${level}`);
@@ -213,8 +213,8 @@ test("hole and matching enclave share visibility; a hidden exterior suppresses i
   assert.equal(gone.selectedVertices, 0);
 });
 
-test("topology anchors keep rings from collapsing: restore and drop agree without hiddenPaths", () => {
-  const ds = buildSphericalQuadstream(synthetic(), { maxLevel: 20 }),
+test("topology anchors keep rings from collapsing: restore and drop agree without hiddenPaths", async () => {
+  const ds = (await buildSphericalQuadstream(synthetic(), { maxLevel: 20 })),
     lookup = (id) => [ds.topology.vertices[id].x, ds.topology.vertices[id].y];
   for (const f of ds.topology.features)
     for (const level of [0, 1.5, 6]) {
@@ -235,11 +235,11 @@ test("topology anchors keep rings from collapsing: restore and drop agree withou
 });
 
 test("queries are order independent and synchronous equals interruptible", async () => {
-  const ds = buildSphericalQuadstream(synthetic(), { maxLevel: 20 });
+  const ds = (await buildSphericalQuadstream(synthetic(), { maxLevel: 20 }));
   const opts = (level) => ({ level, collapsedRingPolicy: "drop" });
   const snapshots = new Map();
   for (const level of [2, 15.5, 4.3, 19, 2, 15.5, 4.3, 19]) {
-    const q = ds.query(opts(level)),
+    const q = (await ds.query(opts(level))),
       json = JSON.stringify(q.geojson);
     if (snapshots.has(level)) assert.equal(json, snapshots.get(level));
     snapshots.set(level, json);
@@ -253,26 +253,18 @@ test("queries are order independent and synchronous equals interruptible", async
     assert.equal(slow.hiddenRings, q.hiddenRings);
   }
   // Restore queries in between are unaffected.
-  assert.equal(ds.query({ level: 2 }).hiddenPolygons, undefined);
+  assert.equal((await ds.query({ level: 2 })).hiddenPolygons, undefined);
 });
 
 test("real atlases: activation matches BLG selection and visible polygons only grow with level", async () => {
-  const original = await load("110m"),
-    ds = buildSphericalQuadstream(
-      fc(
-        ...original.features
-          .map((f, i) => ({ ...f, id: String(i) }))
-          .filter((f) => {
-            try {
-              buildSphericalQuadstream(fc(f), { maxLevel: 20 });
-              return true;
-            } catch {
-              return false;
-            }
-          }),
-      ),
-      { maxLevel: 20 },
-    );
+  const original = await load("110m");
+  const valid = [];
+  for (const [i, feature] of original.features.entries()) {
+    const f = {...feature,id:String(i)};
+    try { (await buildSphericalQuadstream(fc(f), {maxLevel:20})); valid.push(f); }
+    catch { /* preserve the original valid-source filter */ }
+  }
+  const ds = (await buildSphericalQuadstream(fc(...valid), {maxLevel:20}));
   let sampled = 0;
   ds.topology.features.forEach((f, i) =>
     f.paths.forEach((path, j) => {
@@ -290,7 +282,7 @@ test("real atlases: activation matches BLG selection and visible polygons only g
   assert.ok(sampled > 1000);
   let before = 0;
   for (const level of [0, 2, 4, 4.5, 5, 6, 8, 12, 19]) {
-    const q = ds.query({ level, collapsedRingPolicy: "drop" }),
+    const q = (await ds.query({ level, collapsedRingPolicy: "drop" })),
       count = q.geojson.features.reduce(
         (n, f) => n + polysOf(f.geometry).length,
         0,

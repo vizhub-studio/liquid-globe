@@ -52,3 +52,7 @@ GLOBE_BASE_PATH=/quadstream/ npx playwright test --config playwright.config.mjs 
 ```
 
 The default browser parity suite continues to use `/migration/`.
+
+## Regional scheduling and startup progress (implementation preview)
+
+The React globe uses a single shared regional geometry worker in addition to the source and global workers. Source downloads finish into the cache independently of geographic focus; a fresh camera update admits only eligible regional jobs. The worker serializes expensive jobs, retains a bounded approximate-weight hierarchy cache, and cooperatively cancels obsolete preparation at generator checkpoints. The startup progress bar reports actual stage-local work counts where known and indeterminate progress otherwise. The 4 ms computation slice is a soft target, not a measured cancellation bound; synchronous TopoJSON mesh extraction, sorting, and individual validation operations can overrun it. Both globe runtimes now share the regional worker. The canonical library build and query methods are asynchronous; internal synchronous references support parity tests and CPU-only benchmarks. Final browser and mobile-device validation remains necessary.

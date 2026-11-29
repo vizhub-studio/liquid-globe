@@ -1,7 +1,7 @@
 // Module worker loads pinned local UMD demo bundles via side-effect imports.
 import "../../node_modules/d3/dist/d3.min.js";
 import "../../node_modules/topojson-client/dist/topojson-client.min.js";
-import { createGlobeGeometry, decodeCountries } from "./geometry.mjs";
+import { createGlobeGeometryAsync, decodeCountries } from "./geometry.mjs";
 import { packGeometry } from "./wire.mjs";
 let engine;
 let queue = [];
@@ -39,9 +39,9 @@ async function drain() {
     while (queue.length) {
       const m = queue.shift();
       if (m.type === "init")
-        await respond(m, () => {
+        await respond(m, async () => {
           const original = decodeCountries(m.source, self.topojson);
-          engine = createGlobeGeometry(original, self.d3);
+          engine = await createGlobeGeometryAsync(original, self.d3, { yieldTurn });
           return {
             original,
             quadtree: engine.quadtree,

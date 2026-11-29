@@ -27,6 +27,10 @@ export default function App() {
         height={160}
         aria-label="Globe culling minimap"
       ></canvas>
+      <div id="startup-progress" hidden>
+        <label id="startup-progress-label" htmlFor="startup-progress-bar">Loading geometry…</label>
+        <progress id="startup-progress-bar" aria-labelledby="startup-progress-label" />
+      </div>
       <div id="controls">
         <div id="toolbar" role="group" aria-label="Globe viewer actions">
           <button

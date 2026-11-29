@@ -1,3 +1,4 @@
+import { runSync, type Work } from "./cooperative.js";
 import { assertBounds } from "./geometry.js";
 import type { Bounds, QuadCell, SparseQuadtree, Vertex } from "./types.js";
 
@@ -35,6 +36,9 @@ export function buildSparseQuadtree(
   bounds: Bounds,
   maxLevel = 20,
 ): SparseQuadtree {
+  return runSync(buildSparseQuadtreeSteps(vertices, bounds, maxLevel));
+}
+export function* buildSparseQuadtreeSteps(vertices: readonly Vertex[], bounds: Bounds, maxLevel = 20): Work<SparseQuadtree> {
   assertBounds(bounds);
   if (!Number.isInteger(maxLevel) || maxLevel < 1 || maxLevel > 26)
     throw new Error("maxLevel must be 1..26");
@@ -48,7 +52,10 @@ export function buildSparseQuadtree(
   const occupied = new Set<string>(),
     cells: QuadCell[] = [],
     levelByVertexId: number[] = [];
+  let processed = 0;
   for (const v of sorted) {
+    if (processed % 512 === 0) yield { stage: "Planar priorities", completed: processed, total: sorted.length };
+    processed++;
     let inserted = false;
     for (let level = 0; level < maxLevel; level++) {
       const { i, j } = cellAddress(v.x, v.y, bounds, level),

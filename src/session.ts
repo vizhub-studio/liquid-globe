@@ -1,5 +1,6 @@
+import { runSync, runCooperative, type Work, type CooperativeOptions } from "./cooperative.js";
 import { assertBounds } from "./geometry.js";
-import { buildArcTrees, reconstructFeature } from "./reconstruct.js";
+import { buildArcTrees, reconstructFeatureSteps } from "./reconstruct.js";
 import { createSpatialIndex } from "./spatial-index.js";
 import {
   decodePartition,
@@ -89,15 +90,14 @@ export class QuadstreamSession {
       (k) => !this.loaded.has(k),
     );
   }
-  query(options: QueryOptions = {}): {
-    geojson: FeatureCollection;
-    complete: boolean;
-    level: number;
-    missingKeys: string[];
-    omittedFeatures: number;
-    selectedVertices: number;
-    usedFallback: boolean;
-  } {
+  /** @internal Synchronous reference for algorithm parity tests. */
+  querySync(options: QueryOptions = {}): SessionQueryResult {
+    return runSync(this.querySteps(options, false));
+  }
+  query(options: QueryOptions & CooperativeOptions = {}): Promise<SessionQueryResult> {
+    return runCooperative(this.querySteps(options, true), options);
+  }
+  private *querySteps(options: QueryOptions, snapshot: boolean): Work<SessionQueryResult> {
     const level = options.level ?? this.manifest.maxLevel - 1;
     const missingKeys = this.missingKeys(level);
     if (options.bounds) assertBounds(options.bounds);
@@ -105,24 +105,21 @@ export class QuadstreamSession {
       ? this.featureIndex.query(options.bounds)
       : this.manifest.features.map((_, i) => i);
     const allLoaded = this.loaded.size === this.manifest.partitions.length;
+    // A yielding query observes the vertices available at its start, even if
+    // another request ingests partitions before reconstruction completes.
+    const vertices = snapshot && !allLoaded ? new Map(this.vertices) : this.vertices;
     let globallyInvalid = false;
     if (allLoaded && options.validate !== false) {
       const cached = this.validityCache.get(level);
       if (cached !== undefined) globallyInvalid = !cached;
       else {
-        globallyInvalid = this.manifest.features.some(
-          (f) =>
-            !reconstructFeature(
-              f,
-              this.manifest.arcs,
-              this.tree,
-              level,
-              (id) => {
-                const v = this.vertices.get(id);
-                return v ? ([v.x, v.y] as const) : undefined;
-              },
-            ).valid,
-        );
+        for (const f of this.manifest.features) {
+          const result = yield* reconstructFeatureSteps(f, this.manifest.arcs, this.tree, level, (id) => {
+            const v = vertices.get(id);
+            return v ? ([v.x, v.y] as const) : undefined;
+          });
+          if (!result.valid) { globallyInvalid = true; break; }
+        }
         this.validityCache.set(level, !globallyInvalid);
       }
     }
@@ -130,13 +127,13 @@ export class QuadstreamSession {
       selectedVertices = 0;
     const features = [] as FeatureCollection["features"];
     for (const i of ids) {
-      const result = reconstructFeature(
+      const result = yield* reconstructFeatureSteps(
         this.manifest.features[i]!,
         this.manifest.arcs,
         this.tree,
         globallyInvalid ? Infinity : level,
         (id) => {
-          const v = this.vertices.get(id);
+          const v = vertices.get(id);
           return v ? ([v.x, v.y] as const) : undefined;
         },
       );
@@ -158,4 +155,14 @@ export class QuadstreamSession {
       usedFallback,
     };
   }
+}
+
+export interface SessionQueryResult {
+    geojson: FeatureCollection;
+    complete: boolean;
+    level: number;
+    missingKeys: string[];
+    omittedFeatures: number;
+    selectedVertices: number;
+    usedFallback: boolean;
 }

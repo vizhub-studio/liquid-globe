@@ -127,7 +127,7 @@ export class QuadstreamLoader {
   /** Supersede the preceding latest-view request without clearing valid stored geometry. */
   async loadLatest(
     query: QueryOptions = {},
-  ): Promise<ReturnType<QuadstreamSession["query"]>> {
+  ): Promise<Awaited<ReturnType<QuadstreamSession["query"]>>> {
     this.latestRequest?.abort();
     const controller = new AbortController();
     this.latestRequest = controller;
@@ -137,7 +137,7 @@ export class QuadstreamLoader {
         { signal: controller.signal },
       );
       if (controller.signal.aborted) throw abortError();
-      return this.session.query(query);
+      return await this.session.query({ ...query, signal: controller.signal });
     } finally {
       if (this.latestRequest === controller) this.latestRequest = undefined;
     }
