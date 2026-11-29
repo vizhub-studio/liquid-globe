@@ -1,8 +1,14 @@
 # Changelog
 
+## Unreleased — Liquid Globe
+
+- Rename the npm package to `liquid-globe`, the CLI to `liquid-globe`, and public APIs to Liquid Globe names.
+- Breaking format identity: manifests use `liquid-globe`, and partition magic is `LGLB`; old bundles must be rebuilt.
+- Rename the React application directory and deployment identity. No compatibility aliases.
+
 ## 0.1.0 (unreleased)
 
-First planned experimental npm release of the modern Quadstream library.
+First planned experimental npm release of the modern Liquid Globe library.
 
 - Deterministic shared topology, sparse quadtree and BLG reconstruction.
 - Planar GeoJSON/TopoJSON interchange, viewport selection, v1 binary partitions,

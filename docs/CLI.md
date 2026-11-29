@@ -1,18 +1,17 @@
-# Quadstream command line and geographic formats
+# Liquid Globe command line and geographic formats
 
 Development preview: install dependencies and run `npm run build` before invoking
-`node bin/quadstream.mjs` from a checkout. The package declares a `quadstream`
-executable for eventual installation, but remains private pending release sign-off.
+`node bin/liquid-globe.mjs` from a checkout. The package declares the `liquid-globe` executable for installation.
 
 ```sh
-node bin/quadstream.mjs --help
-node bin/quadstream.mjs validate countries.geojson
-node bin/quadstream.mjs build countries.geojson countries.bundle --max-level 20 --file-depth 4
-node bin/quadstream.mjs inspect countries.bundle
-node bin/quadstream.mjs validate countries.bundle
-node bin/quadstream.mjs query countries.bundle --level 19 --format topojson --output countries.topojson
-node bin/quadstream.mjs query countries.bundle --level 4 --bounds -10,-10,10,10
-node bin/quadstream.mjs benchmark countries.geojson --iterations 3
+node bin/liquid-globe.mjs --help
+node bin/liquid-globe.mjs validate countries.geojson
+node bin/liquid-globe.mjs build countries.geojson countries.bundle --max-level 20 --file-depth 4
+node bin/liquid-globe.mjs inspect countries.bundle
+node bin/liquid-globe.mjs validate countries.bundle
+node bin/liquid-globe.mjs query countries.bundle --level 19 --format topojson --output countries.topojson
+node bin/liquid-globe.mjs query countries.bundle --level 4 --bounds -10,-10,10,10
+node bin/liquid-globe.mjs benchmark countries.geojson --iterations 3
 ```
 
 For the bounds command, supply the option and its value as separate arguments:
@@ -55,12 +54,12 @@ The v1 runtime schema (`validateManifest` in `src/manifest-schema.ts`) checks
 format/version, levels, bounds, contiguous IDs, signed arc references, path
 connectivity and closure, geometry groups, partition key syntax, checksum/length,
 vertex accounting and minimum levels. Unknown versions fail closed.
-Binary records remain exactly the existing v1 QSTR format; no migration is needed.
+Binary records remain exactly the existing v1 LGLB format; no migration is needed.
 This is structural validation, not proof of geographic accuracy or authenticity.
 Partition checksums are accidental-corruption checks, not signatures.
 
 Stage a complete generated directory as static objects, e.g.
-`aws s3 sync countries.bundle s3://YOUR_BUCKET/quadstream/countries/v1/`
+`aws s3 sync countries.bundle s3://YOUR_BUCKET/liquid-globe/countries/v1/`
 (with your own permissions and configuration). Keep immutable versioned prefixes,
 upload partitions before advertising the manifest, and serve JSON as
 application/json and binary files as application/octet-stream. This is a staging
@@ -81,7 +80,7 @@ vertex counts, fallback status and partition bytes; it does not compare competit
 npm install
 npm run check
 node examples/hello.mjs
-node bin/quadstream.mjs --help
+node bin/liquid-globe.mjs --help
 ```
 
 CI runs the full Node checks and globe browser tests on Node 26, plus packed-package smoke tests on Node 20 and 26. The package remains private pending provenance, release sign-off and benchmark requirements.

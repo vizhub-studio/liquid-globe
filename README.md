@@ -1,12 +1,12 @@
-# Quadstream
+# Liquid Globe
 
 **Progressive, topology-aware, multiresolution geometry for the web.**
 
-[Live globe demo](https://vizhub-studio.github.io/quadstream/) · [npm package](https://www.npmjs.com/package/@vizhub/quadstream)
+[Live globe demo](https://vizhub-studio.github.io/liquid-globe/) · [npm package](https://www.npmjs.com/package/liquid-globe)
 
-<img width="981" height="964" alt="Interactive Quadstream globe" src="https://github.com/user-attachments/assets/1b54d21a-ea13-4cdf-b88c-6048b3e009dc" />
+<img width="981" height="964" alt="Interactive Liquid Globe globe" src="https://github.com/user-attachments/assets/1b54d21a-ea13-4cdf-b88c-6048b3e009dc" />
 
-Quadstream builds shared geographic topology once and reconstructs geometry at different levels of detail. The TypeScript ESM core has no runtime dependencies.
+Liquid Globe builds shared geographic topology once and reconstructs geometry at different levels of detail. The TypeScript ESM core has no runtime dependencies.
 
 - Planar geometry: viewport selection, progressive binary partitions and cancellable loading.
 - Spherical geometry: fractional detail, shared boundaries, visibility culling and clipping helpers for globe renderers.
@@ -17,13 +17,13 @@ Quadstream builds shared geographic topology once and reconstructs geometry at d
 Node.js 20+ for the library.
 
 ```sh
-npm install @vizhub/quadstream
+npm install liquid-globe
 ```
 
 ## Quick start: planar geometry
 
 ```js
-import { buildQuadstream } from "@vizhub/quadstream";
+import { buildLiquidGlobe } from "liquid-globe";
 
 const source = {
   type: "FeatureCollection",
@@ -48,7 +48,7 @@ const source = {
   ],
 };
 
-const dataset = await buildQuadstream(source, { maxLevel: 12 });
+const dataset = await buildLiquidGlobe(source, { maxLevel: 12 });
 const result = await dataset.query({ level: 4, bounds: [0, 0, 10, 10] });
 console.log(result.geojson, result.usedFallback);
 ```
@@ -67,22 +67,24 @@ great-circle globe geometry.
 Use Node 26 for the React/Vite demo.
 
 ```sh
-git clone https://github.com/vizhub-studio/quadstream.git
-cd quadstream
+git clone https://github.com/vizhub-studio/liquid-globe.git
+cd liquid-globe
 npm ci
-npm --prefix quadstream-globe ci
+npm --prefix liquid-globe-app ci
 npm run dev
 ```
 
-The React globe is the GitHub Pages demo. It uses version-pinned CDN geometry sources, caches downloads and regional engines, and renders eligible administrative boundaries through Quadstream. Spherical simplification is in-memory, not network partition streaming. The legacy globe and progressive map remain available with `npm run dev:legacy` and `npm run demo:map`.
+The React globe is the GitHub Pages demo. It uses version-pinned CDN geometry sources, caches downloads and regional engines, and renders eligible administrative boundaries through Liquid Globe. Spherical simplification is in-memory, not network partition streaming. The legacy globe and progressive map remain available with `npm run dev:legacy` and `npm run demo:map`.
 
 ## Documentation
 
-- [Usage and API guide](https://github.com/vizhub-studio/quadstream/blob/main/docs/USAGE.md) — progressive loading, spherical examples, CLI and API signatures.
-- [Architecture](https://github.com/vizhub-studio/quadstream/blob/main/docs/ARCHITECTURE.md) · [Algorithmic complexity](https://github.com/vizhub-studio/quadstream/blob/main/docs/COMPLEXITY.md)
-- [Spherical geometry](https://github.com/vizhub-studio/quadstream/blob/main/docs/SPHERICAL.md) · [Progressive map](https://github.com/vizhub-studio/quadstream/blob/main/docs/PROGRESSIVE-MAP.md) · [CLI](https://github.com/vizhub-studio/quadstream/blob/main/docs/CLI.md)
-- [React globe setup and deployment](https://github.com/vizhub-studio/quadstream/blob/main/quadstream-globe/README.md) · [Globe controls and provenance](https://github.com/vizhub-studio/quadstream/blob/main/docs/GLOBE.md)
-- [Roadmap](https://github.com/vizhub-studio/quadstream/blob/main/plans/PROJECT_ROADMAP.md) · [Contributing](https://github.com/vizhub-studio/quadstream/blob/main/CONTRIBUTING.md) · [History](https://github.com/vizhub-studio/quadstream/blob/main/docs/HISTORY.md)
+- [Rename and format migration](docs/MIGRATION-FROM-QUADSTREAM.md) · [Release and deployment runbook](docs/RENAME-DEPLOYMENT-RUNBOOK.md)
+
+- [Usage and API guide](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/USAGE.md) — progressive loading, spherical examples, CLI and API signatures.
+- [Architecture](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/ARCHITECTURE.md) · [Algorithmic complexity](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/COMPLEXITY.md)
+- [Spherical geometry](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/SPHERICAL.md) · [Progressive map](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/PROGRESSIVE-MAP.md) · [CLI](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/CLI.md)
+- [React globe setup and deployment](https://github.com/vizhub-studio/liquid-globe/blob/main/liquid-globe-app/README.md) · [Globe controls and provenance](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/GLOBE.md)
+- [Roadmap](https://github.com/vizhub-studio/liquid-globe/blob/main/plans/PROJECT_ROADMAP.md) · [Contributing](https://github.com/vizhub-studio/liquid-globe/blob/main/CONTRIBUTING.md) · [History](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/HISTORY.md)
 
 ## Geometry semantics and limitations
 
@@ -103,8 +105,8 @@ The React globe is the GitHub Pages demo. It uses version-pinned CDN geometry so
   production resource hardening remain future work.
 - Binary checksums detect accidental corruption, not malicious changes.
 
-See the [architecture](https://github.com/vizhub-studio/quadstream/blob/main/docs/ARCHITECTURE.md)
-and [roadmap](https://github.com/vizhub-studio/quadstream/blob/main/plans/PROJECT_ROADMAP.md)
+See the [architecture](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/ARCHITECTURE.md)
+and [roadmap](https://github.com/vizhub-studio/liquid-globe/blob/main/plans/PROJECT_ROADMAP.md)
 for implementation details and planned work.
 
 ## Development
@@ -116,8 +118,8 @@ npm run lint
 npm run test:package
 ```
 
-See the [globe development guide](https://github.com/vizhub-studio/quadstream/blob/main/quadstream-globe/README.md) for browser tests. The modern implementation is MIT-licensed; historical code retains its existing license terms. See [LICENSE](https://github.com/vizhub-studio/quadstream/blob/main/LICENSE).
+See the [globe development guide](https://github.com/vizhub-studio/liquid-globe/blob/main/liquid-globe-app/README.md) for browser tests. The modern implementation is MIT-licensed; historical code retains its existing license terms. See [LICENSE](https://github.com/vizhub-studio/liquid-globe/blob/main/LICENSE).
 
 ### Cooperative computation
 
-`buildQuadstream` and `buildSphericalQuadstream` return promises, as do dataset and session `query` methods. Pass `signal`, `onProgress`, `onSlice`, and `sliceMs` to cooperative operations as needed. The default build slice target is 4 ms; individual synchronous operations can exceed it. No `Async` suffix is needed. Cancellation rejects with the abort reason. Lightweight accessors, low-level geometry helpers, session construction, and atomic partition ingestion remain synchronous. Synchronous dataset reference methods are internal, not public TypeScript API.
+`buildLiquidGlobe` and `buildSphericalLiquidGlobe` return promises, as do dataset and session `query` methods. Pass `signal`, `onProgress`, `onSlice`, and `sliceMs` to cooperative operations as needed. The default build slice target is 4 ms; individual synchronous operations can exceed it. No `Async` suffix is needed. Cancellation rejects with the abort reason. Lightweight accessors, low-level geometry helpers, session construction, and atomic partition ingestion remain synchronous. Synchronous dataset reference methods are internal, not public TypeScript API.

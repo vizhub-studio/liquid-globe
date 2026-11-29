@@ -1,7 +1,7 @@
 # Algorithmic complexity and computational geometry
 
 These are analytical bounds for the current implementation, not performance
-measurements or guarantees about an idealized Quadstream algorithm. We count
+measurements or guarantees about an idealized Liquid Globe algorithm. We count
 fixed-width numeric operations and assume expected constant-time Map/Set
 operations and conventional comparison sorting. Space bounds include working
 data and results unless described as auxiliary. Add the size of feature
@@ -132,7 +132,7 @@ are not checked by the reference validator.
 | Planar TopoJSON import/export                                    | Decode or encode linear work plus topology construction  | O(N + M + R + D) as applicable; export rebuilds topology after GeoJSON validation                                                                |
 | Spherical TopoJSON import                                        | Decode plus spherical signatures and topology validation | Linear geometry storage; includes quadratic polygon checks                                                                                       |
 | Partition assignment and export                                  | O(V + P log P + sum_p(v_p log v_p))                      | O(V + P) new records, metadata and binary bytes, sharing existing topology; v_p records in partition p                                           |
-| QSTR encoding/decoding and FNV-1a checksum                       | O(B)                                                     | O(B) output for encoding/decoding, O(1) auxiliary checksum space                                                                                 |
+| LGLB encoding/decoding and FNV-1a checksum                       | O(B)                                                     | O(B) output for encoding/decoding, O(1) auxiliary checksum space                                                                                 |
 | Manifest schema and reference validation                         | O(V + M + R + F + P)                                     | O(V + M + R + F + P) conservative working space for IDs, arc copies and path accounting                                                          |
 | Required/missing partition planning and diagnostic bounds filter | O(P)                                                     | O(P) worst-case key output; loaded membership is expected O(1)                                                                                   |
 | Session construction                                             | O(V + M + P + F log F)                                   | O(V + M + F + P), including global manifest/tree/index data                                                                                      |
@@ -140,7 +140,7 @@ are not checked by the reference validator.
 | Loader ensure-level                                              | O(P + B + e) local work                                  | O(P + C b_max + H + V_loaded) excluding manifest/tree data; e cache evictions, C concurrency, b_max max partition bytes, H raw-byte cache budget |
 | Sorted loaded-key enumeration                                    | O(P_loaded log(P_loaded + 1))                            | O(P_loaded) output                                                                                                                               |
 
-QSTR v1 stores 10 header bytes plus 22 bytes per vertex record, so total
+LGLB v1 stores 10 header bytes plus 22 bytes per vertex record, so total
 binary payload is exactly 10P + 22V bytes, separate from JSON metadata.
 Partition export sorts keys and the records within each partition, and does
 not perform another geometric simplification. The manifest stores global

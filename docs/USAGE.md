@@ -5,14 +5,14 @@
 ```js
 import {
   exportPartitions,
-  QuadstreamSession,
-  QuadstreamLoader,
+  LiquidGlobeSession,
+  LiquidGlobeLoader,
   fetchFromBundle,
-} from "@vizhub/quadstream";
+} from "liquid-globe";
 
 const bundle = exportPartitions(dataset, { fileDepth: 3 });
-const session = new QuadstreamSession(bundle.manifest);
-const loader = new QuadstreamLoader(session, fetchFromBundle(bundle), {
+const session = new LiquidGlobeSession(bundle.manifest);
+const loader = new LiquidGlobeLoader(session, fetchFromBundle(bundle), {
   concurrency: 4,
   cacheBytes: 1024 * 1024,
 });
@@ -39,12 +39,12 @@ The following example assumes a TopoJSON atlas is already loaded:
 
 ```js
 import {
-  buildSphericalQuadstream,
+  buildSphericalLiquidGlobe,
   importSphericalTopoJSON,
-} from "@vizhub/quadstream";
+} from "liquid-globe";
 
 const countries = importSphericalTopoJSON(atlas, "countries");
-const globe = await buildSphericalQuadstream(countries, { maxLevel: 20 });
+const globe = await buildSphericalLiquidGlobe(countries, { maxLevel: 20 });
 const { geojson, valid, promotedArcs } = await globe.query({ level: 8.5 });
 // Supply geojson to your D3 geoPath renderer.
 ```
@@ -54,7 +54,7 @@ stable vertex-ID hashing for nominal priorities and topology-safe preprocessing
 for corrected activation thresholds, without query-time promotion. They do not support
 planar viewport bounds, v1 partition serialization or network streaming.
 They may reject inputs that cannot be validated in the reference hemisphere
-chart. See [spherical semantics](https://github.com/vizhub-studio/quadstream/blob/main/docs/SPHERICAL.md).
+chart. See [spherical semantics](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/SPHERICAL.md).
 
 ### Spherical visibility and clipping
 
@@ -67,7 +67,7 @@ import {
   filterSphericalFeatures,
   clipWindow,
   clipToWindow,
-} from "@vizhub/quadstream";
+} from "liquid-globe";
 
 const [x, y, z] = lonLatVector([10, 45]);
 const window = clipWindow(x, y, z, Math.PI / 12);
@@ -98,33 +98,33 @@ caching and D3 rendering remain application concerns.
 ## CLI
 
 After installing the package, run its executable with
-`npx --no-install quadstream` (or use `node bin/quadstream.mjs` from a built checkout):
+`npx --no-install liquid-globe` (or use `node bin/liquid-globe.mjs` from a built checkout):
 
 ```sh
-npx --no-install quadstream build countries.geojson countries.bundle --max-level 20 --file-depth 4
-npx --no-install quadstream inspect countries.bundle
-npx --no-install quadstream validate countries.bundle
-npx --no-install quadstream query countries.bundle --level 10 --output simplified.geojson
-npx --no-install quadstream benchmark countries.geojson --iterations 3
+npx --no-install liquid-globe build countries.geojson countries.bundle --max-level 20 --file-depth 4
+npx --no-install liquid-globe inspect countries.bundle
+npx --no-install liquid-globe validate countries.bundle
+npx --no-install liquid-globe query countries.bundle --level 10 --output simplified.geojson
+npx --no-install liquid-globe benchmark countries.geojson --iterations 3
 ```
 
 The CLI currently operates on planar coordinates. Query output and build
-directories must not already exist. See [CLI and format policy](https://github.com/vizhub-studio/quadstream/blob/main/docs/CLI.md)
+directories must not already exist. See [CLI and format policy](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/CLI.md)
 for input restrictions, bounds, exit codes and static staging.
 
 ## Public API guide
 
 | API                                                                                 | Purpose                                                          |
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `buildQuadstream`, `QuadstreamDataset`                                              | Build planar multiresolution geometry and query by detail/bounds |
-| `buildSphericalQuadstream`, `SphericalQuadstreamDataset`, `importSphericalTopoJSON` | In-memory D3-style geographic reconstruction                     |
+| `buildLiquidGlobe`, `LiquidGlobeDataset`                                              | Build planar multiresolution geometry and query by detail/bounds |
+| `buildSphericalLiquidGlobe`, `SphericalLiquidGlobeDataset`, `importSphericalTopoJSON` | In-memory D3-style geographic reconstruction                     |
 | `importGeoJSON`, `exportGeoJSON`, `importTopoJSON`, `exportTopoJSON`                | Planar geographic interchange                                    |
 | `exportPartitions`, `validateManifest`, `MANIFEST_VERSION`                          | Versioned planar artifacts                                       |
-| `QuadstreamSession`, `QuadstreamLoader`, `fetchFromBundle`                          | Partial reconstruction and injected async delivery               |
+| `LiquidGlobeSession`, `LiquidGlobeLoader`, `fetchFromBundle`                          | Partial reconstruction and injected async delivery               |
 | `ProgressiveMap`, `attachMapLibre`, `mapLibreBounds`                                | Renderer-independent orchestration and MapLibre integration      |
 | `buildTopology`, `buildSparseQuadtree`, `buildBlgTree`, `createSpatialIndex`        | Lower-level algorithm building blocks                            |
 
-See the [export list](https://github.com/vizhub-studio/quadstream/blob/main/src/index.ts)
+See the [export list](https://github.com/vizhub-studio/liquid-globe/blob/main/src/index.ts)
 and included TypeScript declarations for complete signatures and utilities.
 
 ## Detailed API reference
@@ -136,10 +136,10 @@ surface; TypeScript is the authoritative source for exact structural types.
 ### Core planar dataset
 
 ```ts
-buildQuadstream(
+buildLiquidGlobe(
   input: FeatureCollection,
   options?: { maxLevel?: number },
-): Promise<QuadstreamDataset>
+): Promise<LiquidGlobeDataset>
 
 dataset.query(options?: {
   level?: number;
@@ -148,7 +148,7 @@ dataset.query(options?: {
 }): Promise<QueryResult>
 ```
 
-Create datasets through the async build functions or their async class `create` methods; direct dataset constructors are private. `QuadstreamDataset` exposes `topology`, `quadtree`, and `arcTrees` for
+Create datasets through the async build functions or their async class `create` methods; direct dataset constructors are private. `LiquidGlobeDataset` exposes `topology`, `quadtree`, and `arcTrees` for
 inspection. `QueryResult` contains `geojson`, the requested `level`, `valid`,
 `usedFallback`, `selectedFeatures`, and `selectedVertices`. `level` ranges
 from `0` through `maxLevel - 1`; the default is the finest level. `bounds`
@@ -202,22 +202,22 @@ missing IDs and null properties during topology construction.
 exportPartitions(dataset, options?: { fileDepth?: number }): PartitionBundle
 encodePartition(records): Uint8Array
 decodePartition(bytes, maxRecords?): PartitionRecord[]
-validateManifest(input): QuadstreamManifest
+validateManifest(input): LiquidGlobeManifest
 ```
 
 `exportPartitions` returns a manifest and `Map<string, Uint8Array>` containing
-deterministic QSTR v1 partitions. `checksum(bytes)` computes the non-authenticating
+deterministic LGLB v1 partitions. `checksum(bytes)` computes the non-authenticating
 FNV-1a corruption check. `requiredPartitionKeys(manifest, level)` returns all
 partitions needed for a level, while `partitionsWithVerticesInBounds(manifest,
 bounds)` is diagnostic vertex coverage and is not a safe request planner.
 `MANIFEST_VERSION` is the current artifact version.
 
-`QuadstreamSession` validates a manifest in its constructor, then accepts
+`LiquidGlobeSession` validates a manifest in its constructor, then accepts
 partitions with `load(key, bytes)`. Its `loadedKeys`, `missingKeys(level)`, and
 `query(options)` APIs report partial results through `complete`, `missingKeys`,
 `omittedFeatures`, and `usedFallback`.
 
-`QuadstreamLoader` wraps a session with an injected `PartitionFetcher`:
+`LiquidGlobeLoader` wraps a session with an injected `PartitionFetcher`:
 
 ```ts
 type PartitionFetcher = (
@@ -246,16 +246,16 @@ target level, whether it is final, and loaded/total partition counts.
 map interface, and `mapLibreBounds(bounds)` converts the current map bounds to
 the planar query bounds. The adapter intentionally has no MapLibre runtime
 dependency; `MapLibreLike` and `MapLibreAdapterOptions` describe the minimal
-integration surface. See [the progressive map guide](https://github.com/vizhub-studio/quadstream/blob/main/docs/PROGRESSIVE-MAP.md).
+integration surface. See [the progressive map guide](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/PROGRESSIVE-MAP.md).
 
 ### Spherical geographic API
 
 ```ts
 importSphericalTopoJSON(input, objectName): FeatureCollection
-buildSphericalQuadstream(
+buildSphericalLiquidGlobe(
   input: FeatureCollection,
   options?: { maxLevel?: number },
-): Promise<SphericalQuadstreamDataset>
+): Promise<SphericalLiquidGlobeDataset>
 dataset.query(options?: { level?: number }): Promise<QueryResult>
 ```
 
@@ -273,7 +273,7 @@ vertex-removal batches on a conservative tenth-level grid, retaining unsafe
 vertices at level zero. `activationLevels` exposes the corrected thresholds;
 `retainedVertices` counts rejected removals. The legacy `promotedArcs` query
 field is always zero. `valid: false` indicates a reconstruction invariant
-failure, not a request for a finer level. No global full-detail fallback is applied. See [spherical semantics](https://github.com/vizhub-studio/quadstream/blob/main/docs/SPHERICAL.md) for winding,
+failure, not a request for a finer level. No global full-detail fallback is applied. See [spherical semantics](https://github.com/vizhub-studio/liquid-globe/blob/main/docs/SPHERICAL.md) for winding,
 poles, seams, charts, and topology junctions.
 
 Spherical reconstruction applies three additional safeguards:
@@ -297,7 +297,7 @@ The canonical build and query methods accept `CooperativeOptions` alongside thei
 
 ```js
 const controller = new AbortController();
-const dataset = await buildQuadstream(source, {
+const dataset = await buildLiquidGlobe(source, {
   signal: controller.signal,
   onProgress: ({ stage, completed, total }) =>
     console.log(stage, completed, total),

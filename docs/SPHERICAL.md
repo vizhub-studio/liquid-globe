@@ -1,17 +1,17 @@
 # Spherical geometry development preview (PR9b-1)
 
-Use `buildSphericalQuadstream(collection, {maxLevel: 20})` for explicit
+Use `buildSphericalLiquidGlobe(collection, {maxLevel: 20})` for explicit
 longitude/latitude in degrees, using D3's clockwise-small-interior winding
-convention. This is a separate in-memory API: existing `buildQuadstream`,
+convention. This is a separate in-memory API: existing `buildLiquidGlobe`,
 planar adapters, and v1 binary partitions retain their original semantics.
 
 ```js
 import {
-  buildSphericalQuadstream,
+  buildSphericalLiquidGlobe,
   importSphericalTopoJSON,
-} from "@vizhub/quadstream";
+} from "liquid-globe";
 const countries = importSphericalTopoJSON(atlas, "countries");
-const globe = await buildSphericalQuadstream(countries);
+const globe = await buildSphericalLiquidGlobe(countries);
 const { geojson, valid, promotedArcs } = await globe.query({ level: 4.5 });
 ```
 

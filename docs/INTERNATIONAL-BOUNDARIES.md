@@ -17,10 +17,10 @@ unchanged.
 
 The ordinary build continues to include local geometry and defaults to local
 transport for deterministic offline browser tests. To build the React globe
-without copying any geographic public assets, run from `quadstream-globe`:
+without copying any geographic public assets, run from `liquid-globe-app`:
 
 ```sh
-VITE_GEOMETRY_CDN_ONLY=1 npm run build -- --base=/quadstream/
+VITE_GEOMETRY_CDN_ONLY=1 npm run build -- --base=/liquid-globe/
 ```
 
 This opt-in build forces CDN transport. It retains root dependency
@@ -142,7 +142,7 @@ display, memory-byte budgets and validated global coverage remain follow-ups.
 
 ## Strict regional rendering and quadtree overlay
 
-Regional subdivisions are drawn only from successful validated Quadstream
+Regional subdivisions are drawn only from successful validated Liquid Globe
 queries, including when the world atlas is in original mode. No raw
 geometry is displayed while loading, building, or after a failed query.
 A previously validated frame may remain visible at or below the requested

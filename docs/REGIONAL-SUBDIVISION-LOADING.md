@@ -91,7 +91,7 @@ require more than level 25, within the supported maximum of 26.
 
 ### Fix: opt-in `escalateCapacity`
 
-`buildSphericalQuadstream` now accepts `escalateCapacity`. When enabled, an
+`buildSphericalLiquidGlobe` now accepts `escalateCapacity`. When enabled, an
 explicit capacity failure grows `maxLevel` and retries **reusing the already
 built topology** instead of rebuilding it:
 
@@ -110,11 +110,11 @@ export interface SphericalBuildOptions {
 
 The behavior stays opt-in so library callers and the existing
 `buildSphericalPriorities` contract still surface the explicit failure. The
-shared regional worker enables it through `buildRegionalQuadstream`.
+shared regional worker enables it through `buildRegionalLiquidGlobe`.
 
 ### Performance note
 
-The first implementation retried the whole `buildSphericalQuadstream`, which
+The first implementation retried the whole `buildSphericalLiquidGlobe`, which
 rebuilt the topology on every attempt. That added 12–23 seconds on large
 datasets. Moving the loop below topology construction reduced the overhead to
 2–4 seconds, and to ~0.1 seconds for Canada:
@@ -140,7 +140,7 @@ validated frame correct while removing the capacity failure.
 - `test/globe-geometry-cache.test.mjs`
   - reservations are taken exactly once, reject entries over budget, and evict
     oldest-first; `canRetain` boundary behavior.
-- `quadstream-globe/test/browser/globe.spec.mjs`
+- `liquid-globe-app/test/browser/globe.spec.mjs`
   - Swiss ADM1 (small source that needs escalation) renders with
     `failedLayers === 0`,
   - oversized Canada downloads exactly once through the reservation and then
@@ -150,7 +150,7 @@ validated frame correct while removing the capacity failure.
 
 - `prettier`, `lint`, `typecheck` clean.
 - `npm test`: 358 passing node tests.
-- `quadstream-globe` `npm run check` clean (typecheck, lint, unit coverage).
+- `liquid-globe-app` `npm run check` clean (typecheck, lint, unit coverage).
 - Root browser suite: 49 passed, 1 skipped.
 - React globe browser suite: 63 passed, 1 skipped (Chromium + WebKit, run in
   the `mcr.microsoft.com/playwright:v1.65.1-noble` container).
