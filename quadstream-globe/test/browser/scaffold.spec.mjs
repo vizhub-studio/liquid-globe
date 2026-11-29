@@ -55,13 +55,100 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("settings reset on reload and ignore old storage", async ({ page }) => {
+test("rendering defaults and bounded neighborhood controls reset on reload", async ({ page }) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.goto(entry + "?fixture=1");
+  await page.locator("#settings-toggle").click();
+  const quadtree = page.locator("#show-quadtree");
+  const blendMode = page.locator("#quadtree-blend-mode");
+  const toggle = page.locator("#focused-subdivisions");
+  await expect(quadtree).toBeChecked();
+  await expect(blendMode).toHaveValue("overlay");
+  await expect(toggle).toBeChecked();
+  await quadtree.uncheck();
+  await expect(quadtree).not.toBeChecked();
+  await blendMode.selectOption("source-over");
+  await expect(blendMode).toHaveValue("source-over");
+  const count = page.locator("#neighbor-count");
+  await expect(count).toBeHidden();
+  await toggle.uncheck();
+  await expect(toggle).not.toBeChecked();
+  await expect(count).toBeVisible();
+  await expect(count).toHaveValue("5");
+  await expect(count).toHaveAttribute("min", "1");
+  await expect(count).toHaveAttribute("max", "20");
+  await count.fill("20");
+  await expect(page.locator("#neighbor-count-value")).toHaveText("20");
+  await toggle.check();
+  await expect(count).toBeHidden();
+  await toggle.uncheck();
+  await expect(count).toHaveValue("20");
+  await page.reload();
+  await page.locator("#settings-toggle").click();
+  await expect(toggle).toBeChecked();
+  await expect(count).toBeHidden();
+  await toggle.uncheck();
+  await expect(count).toHaveValue("5");
+  await expect(quadtree).toBeChecked();
+  await expect(blendMode).toHaveValue("overlay");
+});
+
+test("projection drop-down renders every projection and resets on reload", async ({
+  page,
+}) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(entry + "?fixture=1");
+  const globe = page.locator("#globe");
+  const select = page.locator("#projection");
+  await expect(page.locator("#status")).toHaveAttribute("data-phase", "ready", {
+    timeout: 60000,
+  });
+  await page.locator("#settings-toggle").click();
+  await expect(select).toHaveValue("orthographic");
+  await expect(globe).toHaveAttribute("data-projection", "orthographic");
+  await expect(globe).toHaveAttribute("data-cone-mode", "analytic");
+  for (const id of [
+    "equal-earth",
+    "natural-earth",
+    "mercator",
+    "equirectangular",
+    "stereographic",
+  ]) {
+    await select.selectOption(id);
+    await expect(globe).toHaveAttribute("data-projection", id);
+    await expect(page.locator("#status")).toHaveAttribute(
+      "data-phase",
+      "ready",
+    );
+    // Wheel zoom must keep working in every projection.
+    const before = Number(await globe.getAttribute("data-scale"));
+    await globe.hover();
+    await page.mouse.wheel(0, -400);
+    await expect
+      .poll(async () => Number(await globe.getAttribute("data-scale")))
+      .toBeGreaterThan(before);
+  }
+  await select.selectOption("mercator");
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  await page.reload();
+  await expect(globe).toHaveAttribute("data-projection", "orthographic");
+  await page.locator("#settings-toggle").click();
+  await expect(select).toHaveValue("orthographic");
+  await page.goto(entry + "?fixture=1&projection=equal-earth");
+  await expect(globe).toHaveAttribute("data-projection", "equal-earth");
+  await page.reload();
+  await expect(globe).toHaveAttribute("data-projection", "equal-earth");
+  expect(errors).toEqual([]);
+});
+
+test("navigation and subdivision settings reset on reload and ignore old storage", async ({
+  page,
+}) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(entry + "?fixture=1");
-  const quadtree = page.locator("#show-quadtree");
-  const blendMode = page.locator("#quadtree-blend-mode");
-  const focus = page.locator("#focused-subdivisions");
   const smooth = page.locator("#smooth");
   const sliders = [
     ["adm1-threshold", "3", "4"],
@@ -78,27 +165,18 @@ test("settings reset on reload and ignore old storage", async ({ page }) => {
     await page.locator("#navigation summary").click();
   };
   const assertDefaults = async () => {
-    await expect(quadtree).toBeChecked();
-    await expect(blendMode).toHaveValue("overlay");
-    await expect(focus).toBeChecked();
     await expect(smooth).toBeChecked();
     for (const [id, value] of sliders)
       await expect(page.locator("#" + id)).toHaveValue(value);
   };
   await openSettings();
   await assertDefaults();
-  await quadtree.uncheck();
-  await blendMode.selectOption("source-over");
-  await focus.uncheck();
   await smooth.uncheck();
   for (const [id, , value] of sliders) {
     const control = page.locator("#" + id);
     await control.fill(value);
     await expect(control).toHaveValue(value);
   }
-  await expect(quadtree).not.toBeChecked();
-  await expect(blendMode).toHaveValue("source-over");
-  await expect(focus).not.toBeChecked();
   await expect(smooth).not.toBeChecked();
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
 
@@ -107,6 +185,7 @@ test("settings reset on reload and ignore old storage", async ({ page }) => {
     "quadstream-globe-nav": '{"smooth":false,"response":500,"flyZoom":2}',
     "quadstream-globe-subdivision-thresholds": '{"adm1":4,"adm2":8}',
     "quadstream-globe-focused-subdivisions": "false",
+    "quadstream-globe-projection": "mercator",
   };
   await page.evaluate((entries) => {
     for (const [key, value] of Object.entries(entries))
@@ -115,6 +194,12 @@ test("settings reset on reload and ignore old storage", async ({ page }) => {
   await page.reload();
   await openSettings();
   await assertDefaults();
+  await expect(page.locator("#focused-subdivisions")).toBeChecked();
+  await expect(page.locator("#projection")).toHaveValue("orthographic");
+  await expect(page.locator("#globe")).toHaveAttribute(
+    "data-projection",
+    "orthographic",
+  );
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(stale);
 });
 
@@ -173,6 +258,17 @@ test("focused navigation admits only the selected US state county mesh", async (
     .poll(focus, { timeout: 60000 })
     .toEqual({ country: "USA", state: "48" });
   await expect.poll(active).toEqual(["us-states", "us-counties-48"]);
+  await page.locator("#settings-toggle").click();
+  await page.locator("#focused-subdivisions").uncheck();
+  await expect.poll(async () => (await focus()).states?.length).toBe(5);
+  const neighborhood = (await focus()).states;
+  expect(neighborhood[0]).toBe("48");
+  await move(-98, 31, 8);
+  await expect.poll(async () => (await focus()).states).toEqual(neighborhood);
+  await page.locator("#neighbor-count").fill("1");
+  await expect.poll(focus).toEqual({ country: "USA", state: "48" });
+  await expect.poll(active).toEqual(["us-states", "us-counties-48"]);
+  await page.locator("#focused-subdivisions").check();
   await move(-120, 37, 8);
   await expect.poll(active).toEqual(["us-states", "us-counties-06"]);
   const countyDownloads = Object.entries(await downloads()).filter(([url]) =>

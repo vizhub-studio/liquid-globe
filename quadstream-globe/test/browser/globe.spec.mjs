@@ -88,6 +88,7 @@ test("Vite subdivision sliders enforce ordering, publish live thresholds and res
   await change("adm1-threshold", 2);
   await change("adm2-threshold", 3.5);
   await expect.poll(read).toEqual({ adm1: 2, adm2: 3.5 });
+  // Thresholds are not persisted: a reload starts from the defaults again.
   await page.reload();
   await expect.poll(read).toEqual({ adm1: 3, adm2: 6 });
   await open();

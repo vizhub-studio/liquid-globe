@@ -33,7 +33,7 @@ const draw = createGlobeRenderer(globalThis.d3, ctx, {
   clip: clipEnabled,
   onQuadtreeStats: () => diagnostics(),
 });
-const drawMinimap = miniCtx
+const drawMinimap = miniCanvas
   ? createMinimapRenderer(globalThis.d3, miniCtx)
   : null;
 const state = {

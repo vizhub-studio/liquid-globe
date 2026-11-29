@@ -65,23 +65,84 @@ export function normalizeSubdivisionThresholds(value = {}) {
   return { adm1, adm2 };
 }
 
-export function createGeographicFocus(geoContains) {
+export const DEFAULT_NEIGHBOR_COUNT = 5;
+
+export function normalizeNeighborCount(value) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(1, Math.min(20, Math.round(value)))
+    : DEFAULT_NEIGHBOR_COUNT;
+}
+
+const stateCode = (feature) =>
+  feature?.id == null ? undefined : String(feature.id).padStart(2, "0");
+
+// TopoJSON adjacency is exact for the loaded atlas. Rank each anchor once,
+// independently of camera movement; use spherical centroid distance for ties
+// and islands. Filter coverage after ranking so catalog updates remain live.
+export function createRegionNeighborhood(features, identify, centroid, adjacency = []) {
+  const records = new Map();
+  features.forEach((feature, index) => {
+    const id = identify(feature);
+    if (!id) return;
+    const [lon, lat] = centroid(feature).map((d) => d * Math.PI / 180);
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+    records.set(id, {
+      vector: [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)],
+      adjacent: new Set((adjacency[index] ?? []).map((i) => identify(features[i]))),
+    });
+  });
+  const rankings = new Map();
+  return (id, count, eligible) => {
+    if (!id) return [];
+    const limit = normalizeNeighborCount(count);
+    if (limit === 1 || !records.has(id)) return [id];
+    if (!rankings.has(id)) {
+      const anchor = records.get(id);
+      const score = (r) => anchor.vector.reduce((sum, x, i) => sum + x * r.vector[i], 0);
+      rankings.set(id, [...records.entries()]
+        .filter(([other]) => other !== id)
+        .sort(([a, ar], [b, br]) =>
+          Number(anchor.adjacent.has(b)) - Number(anchor.adjacent.has(a)) ||
+          score(br) - score(ar) || a.localeCompare(b))
+        .map(([other]) => other));
+    }
+    return [id, ...rankings.get(id).filter((other) => !eligible || eligible.has(other)).slice(0, limit - 1)];
+  };
+}
+
+export function createGeographicFocus(geoContains, geoCentroid) {
   let countries = [],
     states = [],
     country,
     stateFeature;
+  let countryNeighbors, stateNeighbors, countryRanking, stateRanking;
   let countryActive = false,
     stateActive = false;
   return {
-    setCountries(features) {
+    setCountries(features, adjacency) {
       countries = features ?? [];
+      countryNeighbors = countryRanking = undefined;
+      if (geoCentroid && adjacency) countryNeighbors = () =>
+        createRegionNeighborhood(countries, countryCode, geoCentroid, adjacency);
       country = stateFeature = undefined;
       countryActive = stateActive = false;
     },
-    setStates(features) {
+    setStates(features, adjacency) {
       states = features ?? [];
+      stateNeighbors = stateRanking = undefined;
+      if (geoCentroid && adjacency) stateNeighbors = () =>
+        createRegionNeighborhood(states, stateCode, geoCentroid, adjacency);
       stateFeature = undefined;
       stateActive = false;
+    },
+    neighborhood(focus, count, eligibleCountries) {
+      if (!focus.country || normalizeNeighborCount(count) === 1) return focus;
+      if (focus.state) {
+        stateRanking ??= stateNeighbors?.();
+        return { ...focus, states: stateRanking?.(focus.state, count) ?? [focus.state] };
+      }
+      countryRanking ??= countryNeighbors?.();
+      return { ...focus, countries: countryRanking?.(focus.country, count, eligibleCountries) ?? [focus.country] };
     },
     resolve(view, thresholds = DEFAULT_SUBDIVISION_THRESHOLDS) {
       const zoom = view.scale / view.initialScale;
@@ -130,13 +191,11 @@ export function createGeographicFocus(geoContains) {
 export function focusedLayerEligible(config, focus) {
   // The ADM1 mesh remains as parent context while its scoped ADM2 is visible.
   if (focus == null) return !config.stateId;
-  if (!focus.country || config.country !== focus.country) return false;
-  return (
-    config.adminLevel === 1 ||
-    (config.adminLevel === 2 &&
-      Boolean(config.stateId) &&
-      config.stateId === focus.state)
-  );
+  if (!focus.country) return false;
+  if (config.adminLevel === 1)
+    return (focus.countries ?? [focus.country]).includes(config.country);
+  return config.adminLevel === 2 && config.country === focus.country &&
+    Boolean(config.stateId) && (focus.states ?? [focus.state]).includes(config.stateId);
 }
 
 // Coverage is about the configured source, not whether a country has real-world

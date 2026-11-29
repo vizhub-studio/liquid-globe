@@ -84,6 +84,17 @@ export default function App() {
           <details id="rendering" open>
             <summary>Rendering</summary>
             <label>
+              Projection
+              <select id="projection" defaultValue="orthographic">
+                <option value="orthographic">Globe (orthographic)</option>
+                <option value="equal-earth">Equal Earth</option>
+                <option value="natural-earth">Natural Earth</option>
+                <option value="mercator">Mercator</option>
+                <option value="equirectangular">Equirectangular</option>
+                <option value="stereographic">Stereographic</option>
+              </select>
+            </label>
+            <label>
               Geometry
               <select id="mode" defaultValue="quadstream">
                 <option value="quadstream">Quadstream</option>
@@ -118,6 +129,13 @@ export default function App() {
               <input id="focused-subdivisions" type="checkbox" defaultChecked />{" "}
               Focused subdivisions
             </label>
+            <div id="neighbor-count-row" className="lod-row" hidden>
+              <label htmlFor="neighbor-count" title="Total regions including the focused region">
+                Neighboring regions
+              </label>
+              <input id="neighbor-count" type="range" min="1" max="20" step="1" defaultValue="5" />
+              <output id="neighbor-count-value" htmlFor="neighbor-count">5</output>
+            </div>
             <div className="lod-row">
               <label htmlFor="adm1-threshold">ADM1 zoom</label>
               <input

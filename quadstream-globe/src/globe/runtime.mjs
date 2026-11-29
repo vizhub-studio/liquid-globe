@@ -1,10 +1,11 @@
 import {
   createGeographicFocus,
+  DEFAULT_NEIGHBOR_COUNT,
+  normalizeNeighborCount,
   createSubdivisionAvailability,
   createUnavailableSubdivisionCue,
   normalizeSubdivisionThresholds,
 } from "../../../examples/globe/geographic-focus.mjs";
-import { orthographicViewCone } from "../../../examples/globe/cull.mjs";
 import {
   createGlobeInteraction,
   attachGlobeInteraction,
@@ -45,6 +46,13 @@ import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import * as map from "../../../examples/globe/map.mjs";
 import * as geometry from "../../../examples/globe/geometry.mjs";
+import {
+  PROJECTIONS,
+  createProjectionKit,
+  isOrthographic,
+  normalizeProjectionId,
+  projectionDef,
+} from "../../../examples/globe/projections.mjs";
 
 export function mountGlobe(root) {
   const lifetime = new AbortController();
@@ -93,10 +101,20 @@ export function mountGlobe(root) {
     onQuadtreeStats: () => diagnostics(),
   });
   const drawMinimap = miniCtx ? createMinimapRenderer(d3, miniCtx) : null;
+  const projectionKit = createProjectionKit(d3);
+  // Explicit URL overrides are allowed; otherwise start from the default.
+  const initialProjection = normalizeProjectionId(params.get("projection"));
   const state = {
-    rotation: [0, -20, 0],
+    projection: initialProjection,
+    rotation: [...projectionDef(initialProjection).reset],
     interacting: false,
-    ...resizedView({}, canvas.clientWidth, canvas.clientHeight),
+    ...resizedView(
+      {},
+      canvas.clientWidth,
+      canvas.clientHeight,
+      20,
+      projectionKit.unitExtent(initialProjection),
+    ),
   };
   const NAV_DEFAULTS = {
       smooth: true,
@@ -136,6 +154,7 @@ export function mountGlobe(root) {
     responseMs: nav.response,
     damping: nav.damping,
   });
+  camera.setLimits({ latMax: projectionDef(state.projection).maxLat });
   let original,
     minimapFrame,
     frame,
@@ -155,15 +174,25 @@ export function mountGlobe(root) {
       { type: "module" },
     ),
   );
-  const focusResolver = createGeographicFocus(d3.geoContains);
+  const focusResolver = createGeographicFocus(d3.geoContains, d3.geoCentroid);
+  // Subdivision thresholds start from the defaults on every page load.
   let thresholds = normalizeSubdivisionThresholds();
   const focusControl = $("focused-subdivisions");
-  focusControl.checked = params.get("focused") !== "0";
+  const neighborControl = $("neighbor-count");
+  let neighborCount = DEFAULT_NEIGHBOR_COUNT;
+  focusControl.checked = true;
+  if (params.has("focused"))
+    focusControl.checked = params.get("focused") !== "0";
+  function syncNeighborControls() {
+    $("neighbor-count-row").hidden = focusControl.checked;
+    neighborControl.value = String(neighborCount);
+    $("neighbor-count-value").textContent = String(neighborCount);
+  }
+  syncNeighborControls();
   let focus = null,
     stateIndexRequested = false;
   const loadingStateFeatures = new Map();
   function resolveFocus(view, enabled) {
-    if (!focusControl.checked) return null;
     if (!enabled) return {};
     const resolved = focusResolver.resolve(view, thresholds);
     if (
@@ -177,7 +206,7 @@ export function mountGlobe(root) {
         .then(({ data }) => {
           if (disposed) return;
           const features = topojson.feature(data, data.objects.states).features;
-          focusResolver.setStates(features);
+          focusResolver.setStates(features, topojson.neighbors(data.objects.states.geometries));
           for (const feature of features)
             loadingStateFeatures.set(
               String(feature.id).padStart(2, "0"),
@@ -189,7 +218,8 @@ export function mountGlobe(root) {
           if (!disposed) console.warn("State focus unavailable", error);
         });
     }
-    return resolved;
+    return focusControl.checked ? resolved :
+      focusResolver.neighborhood(resolved, neighborCount, availability.countries());
   }
   const regional = createSharedRegionalLayers({
     prefetchSource: (url) => geometryCache.prefetch(url),
@@ -355,6 +385,10 @@ export function mountGlobe(root) {
       "Regional cache: " + JSON.stringify(regional.cacheStats()),
       "Subdivision focus: " +
         (focus === null ? "all visible" : JSON.stringify(focus)),
+      "Projection: " +
+        projectionDef(state.projection).label +
+        " · cone " +
+        (projectionKit.viewCone(state).mode ?? "analytic"),
       "Geometry transport: " + transport,
       "International catalog: " + catalogStatus,
       "Regional layers: " +
@@ -372,6 +406,8 @@ export function mountGlobe(root) {
     ].join("\n");
     // Inspectable state for accessibility diagnostics and deterministic browser tests.
     Object.assign(canvas.dataset, {
+      projection: state.projection,
+      coneMode: projectionKit.viewCone(state).mode ?? "analytic",
       rotation: JSON.stringify(state.rotation),
       scale: String(state.scale),
       moving: String(moving),
@@ -435,11 +471,15 @@ export function mountGlobe(root) {
   }
   function syncState() {
     const scale = state.initialScale * Math.exp(camera.pos[2]),
-      scaleChanged = scale !== state.scale;
+      scaleChanged = scale !== state.scale,
+      rotated =
+        camera.pos[0] !== state.rotation[0] ||
+        camera.pos[1] !== state.rotation[1];
     state.rotation = [camera.pos[0], camera.pos[1], state.rotation[2]];
     state.scale = scale;
-    // LOD follows the rendered camera, never the goal.
-    if (scaleChanged) requestLevel();
+    // LOD follows the rendered camera, never the goal. Outside the globe,
+    // local map scale varies with position (e.g. Mercator latitude).
+    if (scaleChanged || (rotated && !isOrthographic(state))) requestLevel();
   }
   function advanceCamera() {
     if (!moving) return;
@@ -502,7 +542,7 @@ export function mountGlobe(root) {
             ? frame?.geojson
             : null;
       const minimapGeojson = minimapFrame?.geojson ?? null;
-      const viewState = { ...state, viewCone: orthographicViewCone(state) };
+      const viewState = { ...state, viewCone: projectionKit.viewCone(state) };
       if (refresh) {
         const regionalEnabled =
           ready &&
@@ -573,8 +613,10 @@ export function mountGlobe(root) {
       if (Number.isFinite(pinned))
         return Math.max(MIN_AUTO_LEVEL, Math.min(MAX_LEVEL, pinned));
     }
+    // Orthographic: scale / initialScale. Other projections: measured local
+    // pixels-per-radian relative to the fitted globe (see projections.mjs).
     const targetLevel = Number($("level").value),
-      zoomRatio = state.initialScale > 0 ? state.scale / state.initialScale : 1;
+      zoomRatio = projectionKit.lodZoomRatio(state);
     return levelForZoom(targetLevel, zoomRatio);
   }
   function requestLevel() {
@@ -612,6 +654,8 @@ export function mountGlobe(root) {
     schedule();
   }
   const gesture = createGlobeInteraction({
+    anchorAt: projectionKit.anchor,
+    solveRotation: projectionKit.solveRotation,
     getState: goalView,
     getRenderedState: () => {
       advanceCamera();
@@ -627,7 +671,17 @@ export function mountGlobe(root) {
       height = canvas.clientHeight,
       dpr = window.devicePixelRatio || 1;
     if (!width || !height) return;
-    Object.assign(state, resizedView(state, width, height), { dpr });
+    Object.assign(
+      state,
+      resizedView(
+        state,
+        width,
+        height,
+        20,
+        projectionKit.unitExtent(state.projection),
+      ),
+      { dpr },
+    );
     camera.setInitialScale(state.initialScale);
     canvas.width = Math.max(1, Math.round(width * dpr));
     canvas.height = Math.max(1, Math.round(height * dpr));
@@ -644,10 +698,44 @@ export function mountGlobe(root) {
   resize();
   function reset() {
     update(
-      { rotation: [0, -20, 0], scale: state.initialScale },
+      {
+        rotation: [...projectionDef(state.projection).reset],
+        scale: state.initialScale,
+      },
       { near: true },
     );
     gesture.rebase();
+  }
+  // Switching projection only changes the view: no worker rebuild or fetch.
+  // Keep the centre longitude (and latitude, clamped), reset to 1x and snap.
+  function setProjection(id) {
+    id = normalizeProjectionId(id);
+    if ($("projection")) $("projection").value = id;
+    if (id === state.projection) return;
+    advanceCamera();
+    const def = projectionDef(id),
+      lat = Math.max(-def.maxLat, Math.min(def.maxLat, camera.pos[1]));
+    state.projection = id;
+    Object.assign(
+      state,
+      resizedView(
+        { initialScale: 1, scale: 1 },
+        state.width,
+        state.height,
+        20,
+        projectionKit.unitExtent(id),
+      ),
+    );
+    camera.setInitialScale(state.initialScale);
+    camera.brake();
+    camera.setLimits({ latMax: def.maxLat });
+    camera.setGoal({ lon: camera.pos[0], lat, z: 0 });
+    camera.snap();
+    moving = false;
+    syncState();
+    gesture.rebase();
+    requestLevel();
+    schedule();
   }
   listen(canvas, "keydown", (e) => {
     if (["+", "=", "-"].includes(e.key)) {
@@ -777,7 +865,12 @@ export function mountGlobe(root) {
         original = undefined;
         throw new Error("Expected polygon countries");
       }
-      focusResolver.setCountries(original.features);
+      focusResolver.setCountries(
+        original.features,
+        source.type === "Topology"
+          ? topojson.neighbors(source.objects.countries.geometries)
+          : [],
+      );
       schedule();
       setStatus("Preparing spherical geometry…", "loading");
       const current = new GlobeWorkerClient(
@@ -914,8 +1007,26 @@ export function mountGlobe(root) {
       schedule();
     });
   }
-  listen(focusControl, "change", schedule);
+  listen(focusControl, "change", () => {
+    syncNeighborControls();
+    schedule();
+  });
+  listen(neighborControl, "input", () => {
+    neighborCount = normalizeNeighborCount(Number(neighborControl.value));
+    syncNeighborControls();
+    schedule();
+  });
   listen($("reset"), "click", reset);
+  {
+    const select = $("projection");
+    if (select) {
+      if (!select.options.length)
+        for (const [id, def] of Object.entries(PROJECTIONS))
+          select.add(new Option(def.label, id));
+      select.value = state.projection;
+      listen(select, "change", () => setProjection(select.value));
+    }
+  }
   listen($("retry"), "click", () => void init());
   listen($("atlas"), "change", () => {
     selectedFile = null;

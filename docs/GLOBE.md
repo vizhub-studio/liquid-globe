@@ -64,6 +64,46 @@ fly in/out in log-zoom, Space brakes, R resets. Held keys are tracked in a set
 and cleared on blur or hidden page; inputs and sliders are ignored. Pointer input reclaims the channels it changes while retaining velocity. Sliders: pan speed, zoom speed
 (octaves/s) and drag; acceleration is derived as `γ·v∞`.
 
+## Projections
+
+Settings → Rendering → **Projection** chooses the view projection. The
+orthographic globe is the default and keeps its original code paths. The
+other options are Equal Earth, Natural Earth, Mercator, Equirectangular
+(all north-up "world" maps) and Stereographic (a "globe" projection with
+`clipAngle(142)`). They all come from d3-geo core, so there are no new
+dependencies. The choice resets to orthographic on each page load unless
+`?projection=<id>` explicitly overrides it.
+
+The spherical quadtree, BLG trees and queries are projection-independent,
+so switching projection only changes the view. It keeps the centre
+longitude, resets to 1x and snaps the camera. `examples/globe/projections.mjs`
+holds the registry and a per-projection kit:
+
+- **Camera:** `state.rotation` is always the camera centre. World maps
+  rotate by longitude only and translate vertically to centre the
+  latitude, so physics, keyboard flight and reset are unchanged. Mercator
+  limits the centre latitude to ±80°.
+- **Anchoring:** non-orthographic projections invert with a round-trip
+  check (off-map points have no anchor). They solve the two centre channels
+  by damped Gauss–Newton with a numeric Jacobian (sub-pixel in tests).
+- **View cone:** a bounding cap of inverted canvas samples, padded by the
+  sample spacing plus 4 px. When any sample is off the map, or the cap
+  reaches a hemisphere, the cone is "full". The renderer then skips
+  culling, ring clipping and line clipping, and D3 clips everything. This
+  is the usual case for world maps near 1x. Diagnostics report the cone
+  mode (`analytic | sampled | full`).
+- **LOD:** the local pixels-per-radian at the view centre, relative to the
+  fitted orthographic globe. It is proportional to scale, so detail never
+  drops on zoom-in, and Mercator refines when the poles are centred. A
+  maximum over the visible view was rejected because it falls as magnified
+  polar regions leave the frame.
+
+Limits: the sampled cone is padded but is not a proof of coverage. World
+maps at 1x draw both hemispheres, about twice the vertices of the default
+globe. The minimap stays orthographic and draws the main projection's
+viewport outline. Regional zoom thresholds remain relative to each
+projection's fitted scale.
+
 ## Regional boundary layers
 
 Internal US state boundaries activate when a conservative regional cap
