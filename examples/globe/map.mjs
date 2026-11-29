@@ -1,7 +1,7 @@
 // Adapted from VizHub rPa9vFJ0kEvpjaJn-280C (MIT). Geometry only.
 import { filterVisibleFeatures, renderLineCone } from "./cull.mjs";
 import { createSphericalLineClipper } from "../../dist/index.js";
-import { createViewClipper } from "./clip.mjs";
+import { countVertices, createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
 import { countryCode } from "./geographic-focus.mjs";
 import { createProjectionKit, normalizeProjectionId } from "./projections.mjs";
@@ -88,6 +88,13 @@ export function createGlobeRenderer(
   const quadtreeBatches = createFrameBatches();
   const clipper = clip ? createViewClipper() : null;
   const meshCache = new WeakMap();
+  const vertexCounts = new WeakMap();
+  const vertexCount = (g) => {
+    if (!g) return 0;
+    let n = vertexCounts.get(g);
+    if (n === undefined) vertexCounts.set(g, (n = countVertices(g)));
+    return n;
+  };
   const lineClipper = createSphericalLineClipper({ preserveSegments: true });
   let oceanKey;
   let ocean;
@@ -182,8 +189,22 @@ export function createGlobeRenderer(
     let target = geojson,
       stats = null;
     if (cone.full) {
-      // The whole map is in view: D3 does all clipping.
-      stats = clipper ? { mode: "full", rebuilt: false } : null;
+      // The whole map is in view: D3 does all clipping. Keep the clipper's
+      // stats shape for diagnostics.
+      if (clipper) {
+        const features = geojson?.features?.length ?? 0,
+          vertices = vertexCount(geojson);
+        stats = {
+          mode: "full",
+          rebuilt: false,
+          features,
+          sourceFeatures: features,
+          vertices,
+          sourceVertices: vertices,
+          rings: { kept: 0, clipped: 0, wrapped: 0, dropped: 0 },
+          stream: { classified: 0, inside: 0, outside: 0 },
+        };
+      }
     } else if (clipper) {
       const res = clipper(geojson, state, source);
       target = res.geojson;
