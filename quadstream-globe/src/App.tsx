@@ -103,11 +103,12 @@ export default function App() {
               <output id="level-value">4</output>
             </div>
             <label>
-              <input id="show-quadtree" type="checkbox" /> Show quadtree
+              <input id="show-quadtree" type="checkbox" defaultChecked />{" "}
+              Show quadtree
             </label>
             <label>
               Quadtree blend mode
-              <select id="quadtree-blend-mode" defaultValue="source-over">
+              <select id="quadtree-blend-mode" defaultValue="overlay">
                 <option value="source-over">Normal</option>
                 <option value="overlay">Overlay</option>
                 <option value="lighten">Lighten</option>

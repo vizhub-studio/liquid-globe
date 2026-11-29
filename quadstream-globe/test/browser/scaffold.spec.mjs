@@ -55,19 +55,27 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("focused subdivisions default on and persist opt-out", async ({
-  page,
-}) => {
+test("rendering defaults and persisted focus opt-out", async ({ page }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   await page.goto(entry + "?fixture=1");
   await page.locator("#settings-toggle").click();
+  const quadtree = page.locator("#show-quadtree");
+  const blendMode = page.locator("#quadtree-blend-mode");
   const toggle = page.locator("#focused-subdivisions");
+  await expect(quadtree).toBeChecked();
+  await expect(blendMode).toHaveValue("overlay");
   await expect(toggle).toBeChecked();
+  await quadtree.uncheck();
+  await expect(quadtree).not.toBeChecked();
+  await blendMode.selectOption("source-over");
+  await expect(blendMode).toHaveValue("source-over");
   await toggle.uncheck();
   await expect(toggle).not.toBeChecked();
   await page.reload();
   await page.locator("#settings-toggle").click();
   await expect(toggle).not.toBeChecked();
+  await expect(quadtree).toBeChecked();
+  await expect(blendMode).toHaveValue("overlay");
 });
 
 test("focused navigation admits only the selected US state county mesh", async ({
