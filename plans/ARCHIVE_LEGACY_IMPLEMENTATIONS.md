@@ -16,13 +16,35 @@ Make `quadstream-globe/` (React/Vite) the sole actively maintained globe applica
 
 ## Implementation
 
-1. Inventory the legacy globe's transitive dependencies. React currently imports shared renderer, navigation, workers, geometry, source loading and regional code from `examples/globe/`. Move live shared code into the canonical React globe source tree, including required data and worker assets; migrate all live imports, relative paths, Vite assets, tests and tooling. Archive the legacy-only remainder. Do not duplicate active shared modules into a second maintained implementation.
+1. Inventory the legacy globe's transitive dependencies. React currently imports shared renderer, navigation, workers, geometry, source loading and regional code from `examples/globe/`. Classify live shared code according to the architectural boundary below and relocate it into the core library or canonical React globe source tree, including required data and worker assets; migrate all live imports, relative paths, Vite assets, tests and tooling. Archive the legacy-only remainder. Do not duplicate active shared modules into a second maintained implementation.
 2. Move the historical trees with Git-recognizable renames, retaining original notices and licenses. Update historical paths in `docs/HISTORY.md` and other live references. Do not silently relicense historical code.
 3. Remove root `dev:legacy` and `demo:globe` scripts and React `test:baseline` legacy script. Audit **all** npm scripts (root and nested active manifests), including indirect shell/script dependencies: no active npm script may invoke, serve, build, test, format or otherwise depend on archived code. Retire or repoint legacy-only browser commands (including root `test:globe:browser`) and baseline tooling; retain canonical React browser coverage. Remove legacy globe routes/allowlists from the progressive map server, keeping the planar map example intact. Archive or retire legacy-only benchmarks, profiling and screenshots; repoint useful ones to React.
 4. Preserve unique regression scenarios by moving them into canonical React tests before retiring redundant legacy runs. Existing shared browser suite and fixtures remain active and independent of archive. Update root and React Playwright configs, CI workflows, lint/format ignores, TS/build and packaging boundaries as needed. Keep GitHub Pages publishing only the React globe. Ensure archived content is neither traversed by active CI nor included in npm package output.
 5. Update root and React READMEs, contribution/runbook documentation and active plans to identify one canonical globe and no supported legacy commands. Correct historical references without rewriting historical content unnecessarily.
 
+## Core extraction and application boundary
+
+Before moving files, inventory the transitive import graph of both globe applications and classify each shared module. The following categories are candidates, not assertions that every existing module can be moved unchanged.
+
+- Core library: framework-independent quadtree traversal, LOD selection, spherical visibility and culling, geometry simplification, subdivision loading, cache policy and asynchronous scheduling. Reuse existing core implementations rather than introducing duplicates. Inject environment-specific fetching, worker transport and scheduling dependencies where necessary.
+- React globe: rendering orchestration, canvas/DOM integration, camera interaction and animation, keyboard and pointer bindings, application state, settings and UI. Keep browser-specific worker entry points and asset wiring here unless already supported by the core.
+- Archive: legacy-only application bootstrap, UI, routes and integration code. No active code may import from archive.
+
+Preserve existing algorithms, defaults, cache semantics, cancellation, request deduplication and public package exports. Internal core modules may be consumed by the in-repository React application through the existing build boundary; do not expand the published API or introduce React/DOM dependencies into core. If a candidate cannot be extracted without changing behavior or the public API, retain it in the active application and document why.
+
+### Implementation commit sequence
+
+1. Inventory dependencies, extract reusable core modules, relocate remaining active shared modules into React, migrate imports and add focused regression tests.
+2. Archive historical trees and legacy-only globe files, preserving provenance and licenses.
+3. Retire legacy scripts, routes, CI and baseline tooling; migrate unique browser regression scenarios and verify package/build boundaries.
+4. Reconcile documentation and run the acceptance suite. Record validation evidence and any deferred extraction candidates.
+
+Each commit should leave active imports resolvable and avoid unrelated feature changes.
+
 ## Acceptance criteria
+
+- Core extraction is supported by a module-level inventory and focused tests; no new React or DOM dependency enters the framework-independent core.
+- Existing public exports and runtime behavior remain stable; no duplicate maintained implementations or active imports from archive.
 
 - All historical implementation directories are under archive; original attribution and tracked historical files preserved.
 - No active imports, npm scripts (direct or indirect), CI jobs, dev-server routes, builds, lint/format tasks or test runs depend on archive.
@@ -38,4 +60,4 @@ Color encoding changes, geometry algorithm improvements, new features, npm relea
 
 ## Implementation note
 
-Exact shared-module destination paths and legacy-only file inventory should be determined from the transitive dependency graph during implementation. This scope commit does not move files or alter scripts yet.
+Exact shared-module destination paths, core extraction candidates and legacy-only file inventory should be determined from the transitive dependency graph during implementation. This scope commit does not move files or alter scripts yet.
