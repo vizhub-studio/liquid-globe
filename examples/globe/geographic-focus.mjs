@@ -79,16 +79,27 @@ const stateCode = (feature) =>
 // TopoJSON adjacency is exact for the loaded atlas. Rank each anchor once,
 // independently of camera movement; use spherical centroid distance for ties
 // and islands. Filter coverage after ranking so catalog updates remain live.
-export function createRegionNeighborhood(features, identify, centroid, adjacency = []) {
+export function createRegionNeighborhood(
+  features,
+  identify,
+  centroid,
+  adjacency = [],
+) {
   const records = new Map();
   features.forEach((feature, index) => {
     const id = identify(feature);
     if (!id) return;
-    const [lon, lat] = centroid(feature).map((d) => d * Math.PI / 180);
+    const [lon, lat] = centroid(feature).map((d) => (d * Math.PI) / 180);
     if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
     records.set(id, {
-      vector: [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)],
-      adjacent: new Set((adjacency[index] ?? []).map((i) => identify(features[i]))),
+      vector: [
+        Math.cos(lat) * Math.cos(lon),
+        Math.cos(lat) * Math.sin(lon),
+        Math.sin(lat),
+      ],
+      adjacent: new Set(
+        (adjacency[index] ?? []).map((i) => identify(features[i])),
+      ),
     });
   });
   const rankings = new Map();
@@ -98,15 +109,28 @@ export function createRegionNeighborhood(features, identify, centroid, adjacency
     if (limit === 1 || !records.has(id)) return [id];
     if (!rankings.has(id)) {
       const anchor = records.get(id);
-      const score = (r) => anchor.vector.reduce((sum, x, i) => sum + x * r.vector[i], 0);
-      rankings.set(id, [...records.entries()]
-        .filter(([other]) => other !== id)
-        .sort(([a, ar], [b, br]) =>
-          Number(anchor.adjacent.has(b)) - Number(anchor.adjacent.has(a)) ||
-          score(br) - score(ar) || a.localeCompare(b))
-        .map(([other]) => other));
+      const score = (r) =>
+        anchor.vector.reduce((sum, x, i) => sum + x * r.vector[i], 0);
+      rankings.set(
+        id,
+        [...records.entries()]
+          .filter(([other]) => other !== id)
+          .sort(
+            ([a, ar], [b, br]) =>
+              Number(anchor.adjacent.has(b)) - Number(anchor.adjacent.has(a)) ||
+              score(br) - score(ar) ||
+              a.localeCompare(b),
+          )
+          .map(([other]) => other),
+      );
     }
-    return [id, ...rankings.get(id).filter((other) => !eligible || eligible.has(other)).slice(0, limit - 1)];
+    return [
+      id,
+      ...rankings
+        .get(id)
+        .filter((other) => !eligible || eligible.has(other))
+        .slice(0, limit - 1),
+    ];
   };
 }
 
@@ -122,16 +146,23 @@ export function createGeographicFocus(geoContains, geoCentroid) {
     setCountries(features, adjacency) {
       countries = features ?? [];
       countryNeighbors = countryRanking = undefined;
-      if (geoCentroid && adjacency) countryNeighbors = () =>
-        createRegionNeighborhood(countries, countryCode, geoCentroid, adjacency);
+      if (geoCentroid && adjacency)
+        countryNeighbors = () =>
+          createRegionNeighborhood(
+            countries,
+            countryCode,
+            geoCentroid,
+            adjacency,
+          );
       country = stateFeature = undefined;
       countryActive = stateActive = false;
     },
     setStates(features, adjacency) {
       states = features ?? [];
       stateNeighbors = stateRanking = undefined;
-      if (geoCentroid && adjacency) stateNeighbors = () =>
-        createRegionNeighborhood(states, stateCode, geoCentroid, adjacency);
+      if (geoCentroid && adjacency)
+        stateNeighbors = () =>
+          createRegionNeighborhood(states, stateCode, geoCentroid, adjacency);
       stateFeature = undefined;
       stateActive = false;
     },
@@ -139,10 +170,20 @@ export function createGeographicFocus(geoContains, geoCentroid) {
       if (!focus.country || normalizeNeighborCount(count) === 1) return focus;
       if (focus.state) {
         stateRanking ??= stateNeighbors?.();
-        return { ...focus, states: stateRanking?.(focus.state, count) ?? [focus.state] };
+        return {
+          ...focus,
+          states: stateRanking?.(focus.state, count) ?? [focus.state],
+        };
       }
       countryRanking ??= countryNeighbors?.();
-      return { ...focus, countries: countryRanking?.(focus.country, count, eligibleCountries) ?? [focus.country] };
+      return {
+        ...focus,
+        countries: countryRanking?.(
+          focus.country,
+          count,
+          eligibleCountries,
+        ) ?? [focus.country],
+      };
     },
     resolve(view, thresholds = DEFAULT_SUBDIVISION_THRESHOLDS) {
       const zoom = view.scale / view.initialScale;
@@ -194,8 +235,12 @@ export function focusedLayerEligible(config, focus) {
   if (!focus.country) return false;
   if (config.adminLevel === 1)
     return (focus.countries ?? [focus.country]).includes(config.country);
-  return config.adminLevel === 2 && config.country === focus.country &&
-    Boolean(config.stateId) && (focus.states ?? [focus.state]).includes(config.stateId);
+  return (
+    config.adminLevel === 2 &&
+    config.country === focus.country &&
+    Boolean(config.stateId) &&
+    (focus.states ?? [focus.state]).includes(config.stateId)
+  );
 }
 
 // Coverage is about the configured source, not whether a country has real-world

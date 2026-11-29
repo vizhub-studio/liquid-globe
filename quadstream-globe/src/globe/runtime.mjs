@@ -206,7 +206,10 @@ export function mountGlobe(root) {
         .then(({ data }) => {
           if (disposed) return;
           const features = topojson.feature(data, data.objects.states).features;
-          focusResolver.setStates(features, topojson.neighbors(data.objects.states.geometries));
+          focusResolver.setStates(
+            features,
+            topojson.neighbors(data.objects.states.geometries),
+          );
           for (const feature of features)
             loadingStateFeatures.set(
               String(feature.id).padStart(2, "0"),
@@ -218,8 +221,13 @@ export function mountGlobe(root) {
           if (!disposed) console.warn("State focus unavailable", error);
         });
     }
-    return focusControl.checked ? resolved :
-      focusResolver.neighborhood(resolved, neighborCount, availability.countries());
+    return focusControl.checked
+      ? resolved
+      : focusResolver.neighborhood(
+          resolved,
+          neighborCount,
+          availability.countries(),
+        );
   }
   const regional = createSharedRegionalLayers({
     prefetchSource: (url) => geometryCache.prefetch(url),

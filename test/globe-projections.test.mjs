@@ -165,10 +165,10 @@ test("wheel-style zoom keeps the geographic anchor under the pointer", () => {
       const scale = state.scale * (random() < 0.5 ? 1.25 : 0.8),
         rotation = kit.solveRotation(state, anchor, x, y, scale);
       if (Math.abs(rotation[1]) >= PROJECTIONS[id].maxLat - 1e-9) continue;
-      const p = kit.configure({ ...state, rotation, scale }, kit.create(id))([
-        anchor[0] / RAD,
-        anchor[1] / RAD,
-      ]);
+      const p = kit.configure(
+        { ...state, rotation, scale },
+        kit.create(id),
+      )([anchor[0] / RAD, anchor[1] / RAD]);
       assert.ok(
         Math.hypot(p[0] - x, p[1] - y) < 0.5,
         `${id} anchor drift ${Math.hypot(p[0] - x, p[1] - y)}`,

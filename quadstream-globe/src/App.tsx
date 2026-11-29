@@ -114,8 +114,8 @@ export default function App() {
               <output id="level-value">4</output>
             </div>
             <label>
-              <input id="show-quadtree" type="checkbox" defaultChecked />{" "}
-              Show quadtree
+              <input id="show-quadtree" type="checkbox" defaultChecked /> Show
+              quadtree
             </label>
             <label>
               Quadtree blend mode
@@ -130,11 +130,23 @@ export default function App() {
               Focused subdivisions
             </label>
             <div id="neighbor-count-row" className="lod-row" hidden>
-              <label htmlFor="neighbor-count" title="Total regions including the focused region">
+              <label
+                htmlFor="neighbor-count"
+                title="Total regions including the focused region"
+              >
                 Neighboring regions
               </label>
-              <input id="neighbor-count" type="range" min="1" max="20" step="1" defaultValue="5" />
-              <output id="neighbor-count-value" htmlFor="neighbor-count">5</output>
+              <input
+                id="neighbor-count"
+                type="range"
+                min="1"
+                max="20"
+                step="1"
+                defaultValue="5"
+              />
+              <output id="neighbor-count-value" htmlFor="neighbor-count">
+                5
+              </output>
             </div>
             <div className="lod-row">
               <label htmlFor="adm1-threshold">ADM1 zoom</label>

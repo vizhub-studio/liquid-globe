@@ -312,7 +312,6 @@ test("changing thresholds re-evaluates existing regional layer admission at the 
   scheduler.reset();
 });
 
-
 test("neighborhood prioritizes borders, then spherical distance, and caps total", () => {
   const features = [
     { id: "A", point: [179, 0] },
@@ -320,7 +319,12 @@ test("neighborhood prioritizes borders, then spherical distance, and caps total"
     { id: "C", point: [-179, 0] },
     { id: "D", point: [0, 0] },
   ];
-  const select = createRegionNeighborhood(features, (f) => f.id, (f) => f.point, [[1], [0], [], []]);
+  const select = createRegionNeighborhood(
+    features,
+    (f) => f.id,
+    (f) => f.point,
+    [[1], [0], [], []],
+  );
   assert.deepEqual(select("A", 1), ["A"]);
   assert.deepEqual(select("A", 2), ["A", "B"]);
   assert.deepEqual(select("A", 5), ["A", "B", "C", "D"]);
@@ -331,18 +335,55 @@ test("neighborhood prioritizes borders, then spherical distance, and caps total"
   assert.equal(normalizeNeighborCount(-4), 1);
   assert.equal(normalizeNeighborCount(21), 20);
   assert.equal(normalizeNeighborCount(4.6), 5);
-  const many = Array.from({ length: 30 }, (_, i) => ({ id: String(i), point: [i, 0] }));
-  assert.equal(createRegionNeighborhood(many, (f) => f.id, (f) => f.point)("0", 20).length, 20);
+  const many = Array.from({ length: 30 }, (_, i) => ({
+    id: String(i),
+    point: [i, 0],
+  }));
+  assert.equal(
+    createRegionNeighborhood(
+      many,
+      (f) => f.id,
+      (f) => f.point,
+    )("0", 20).length,
+    20,
+  );
 });
 
 test("bounded focus admits only selected peers and retains the ADM1 parent", () => {
   const country = { country: "USA", countries: ["USA", "CAN"] };
   const states = { country: "USA", state: "48", states: ["48", "40"] };
-  assert.equal(focusedLayerEligible({ country: "CAN", adminLevel: 1 }, country), true);
-  assert.equal(focusedLayerEligible({ country: "MEX", adminLevel: 1 }, country), false);
-  assert.equal(focusedLayerEligible({ country: "USA", adminLevel: 1 }, states), true);
-  assert.equal(focusedLayerEligible({ country: "USA", adminLevel: 2, stateId: "40" }, states), true);
-  assert.equal(focusedLayerEligible({ country: "USA", adminLevel: 2, stateId: "06" }, states), false);
-  assert.equal(focusedLayerEligible({ country: "USA", adminLevel: 2 }, states), false);
-  assert.equal(focusedLayerEligible({ country: "CAN", adminLevel: 1 }, states), false);
+  assert.equal(
+    focusedLayerEligible({ country: "CAN", adminLevel: 1 }, country),
+    true,
+  );
+  assert.equal(
+    focusedLayerEligible({ country: "MEX", adminLevel: 1 }, country),
+    false,
+  );
+  assert.equal(
+    focusedLayerEligible({ country: "USA", adminLevel: 1 }, states),
+    true,
+  );
+  assert.equal(
+    focusedLayerEligible(
+      { country: "USA", adminLevel: 2, stateId: "40" },
+      states,
+    ),
+    true,
+  );
+  assert.equal(
+    focusedLayerEligible(
+      { country: "USA", adminLevel: 2, stateId: "06" },
+      states,
+    ),
+    false,
+  );
+  assert.equal(
+    focusedLayerEligible({ country: "USA", adminLevel: 2 }, states),
+    false,
+  );
+  assert.equal(
+    focusedLayerEligible({ country: "CAN", adminLevel: 1 }, states),
+    false,
+  );
 });

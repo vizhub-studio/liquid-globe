@@ -23,14 +23,14 @@ projections. Everything else in the demo (Quadstream vs Original mode, LOD
 slider, quadtree overlay, regional ADM1/ADM2 layers, minimap, smooth
 navigation, keyboard flight) keeps working in every projection.
 
-| id                  | Label            | D3 factory              | Family | Notes                                     |
-| ------------------- | ---------------- | ----------------------- | ------ | ----------------------------------------- |
-| `orthographic`      | Globe (default)  | `geoOrthographic`       | globe  | Existing code path, untouched             |
-| `equal-earth`       | Equal Earth      | `geoEqualEarth`         | world  | Equal-area pseudocylindrical              |
-| `natural-earth`     | Natural Earth    | `geoNaturalEarth1`      | world  | Compromise pseudocylindrical              |
-| `mercator`          | Mercator         | `geoMercator`           | world  | Conformal; clamp latitude pan to ±85°     |
-| `equirectangular`   | Equirectangular  | `geoEquirectangular`    | world  | Plate carrée                              |
-| `stereographic`     | Stereographic    | `geoStereographic`      | globe  | Conformal azimuthal; `clipAngle(142)`     |
+| id                | Label           | D3 factory           | Family | Notes                                 |
+| ----------------- | --------------- | -------------------- | ------ | ------------------------------------- |
+| `orthographic`    | Globe (default) | `geoOrthographic`    | globe  | Existing code path, untouched         |
+| `equal-earth`     | Equal Earth     | `geoEqualEarth`      | world  | Equal-area pseudocylindrical          |
+| `natural-earth`   | Natural Earth   | `geoNaturalEarth1`   | world  | Compromise pseudocylindrical          |
+| `mercator`        | Mercator        | `geoMercator`        | world  | Conformal; clamp latitude pan to ±85° |
+| `equirectangular` | Equirectangular | `geoEquirectangular` | world  | Plate carrée                          |
+| `stereographic`   | Stereographic   | `geoStereographic`   | globe  | Conformal azimuthal; `clipAngle(142)` |
 
 All six are in d3-geo core, already pinned at D3 7.9.2, so **no new
 dependencies** (Robinson/Winkel tripel would need `d3-geo-projection`).
@@ -51,7 +51,7 @@ The spherical engine is already projection-independent:
 
 So the worker, geometry caches, completion-throttled scheduler, regional
 workers and the library under `src/` are **out of scope**. The work is
-entirely in the demo's *view layer*, where orthographic is assumed in four
+entirely in the demo's _view layer_, where orthographic is assumed in four
 places:
 
 1. **Renderer** – `map.mjs` and `minimap.mjs` hard-code `d3.geoOrthographic()`.
@@ -72,15 +72,30 @@ places:
 
 ```js
 export const PROJECTIONS = {
-  orthographic: { label: "Globe", family: "globe", create: (d3) => d3.geoOrthographic() },
-  "equal-earth": { label: "Equal Earth", family: "world", create: (d3) => d3.geoEqualEarth() },
+  orthographic: {
+    label: "Globe",
+    family: "globe",
+    create: (d3) => d3.geoOrthographic(),
+  },
+  "equal-earth": {
+    label: "Equal Earth",
+    family: "world",
+    create: (d3) => d3.geoEqualEarth(),
+  },
   // …
-  stereographic: { label: "Stereographic", family: "globe",
-                   create: (d3) => d3.geoStereographic().clipAngle(142) },
+  stereographic: {
+    label: "Stereographic",
+    family: "globe",
+    create: (d3) => d3.geoStereographic().clipAngle(142),
+  },
 };
 export const DEFAULT_PROJECTION = "orthographic";
-export function createProjection(d3, id, state) { /* rotate/scale/translate */ }
-export function fitScale(d3, id, width, height, margin) { /* fitExtent on Sphere */ }
+export function createProjection(d3, id, state) {
+  /* rotate/scale/translate */
+}
+export function fitScale(d3, id, width, height, margin) {
+  /* fitExtent on Sphere */
+}
 ```
 
 Each entry also carries `maxLat` (Mercator 85°) and `navigation`
@@ -110,12 +125,14 @@ minimap highlight) already takes a cone object, so swapping the source at
 
 **Globe family** (orthographic, stereographic): keep the current
 `[yaw, pitch, logZoom]` camera.
+
 - Orthographic keeps the analytic `north-up.mjs` solver.
 - Stereographic uses a new generic solver (below), because its visible
   region exceeds a hemisphere and the analytic solver rejects back faces.
 
 **World family** (equal-earth, natural-earth, mercator, equirectangular):
 rotation is `[λ, 0, 0]`, so north stays up and the map stays flat.
+
 - Horizontal drag rotates λ (seamless infinite wrap via D3 antimeridian
   clipping).
 - Vertical drag pans the translation. The physics camera's second channel
@@ -124,6 +141,7 @@ rotation is `[λ, 0, 0]`, so north stays up and the map stays flat.
   edge (or `maxLat` for Mercator) can't leave the viewport.
 
 **Generic anchor solver (in `projections.mjs`):**
+
 - Anchor: `projection.invert(pointer)`.
 - After a zoom or drag, solve the two free parameters (`λ, φ` for globe;
   `λ, panY` for world) so that `projection(anchor)` lands on the pointer.
@@ -137,11 +155,12 @@ rotation is `[λ, 0, 0]`, so north stays up and the map stays flat.
 Replace "scale" as the LOD input with the measured local scale factor at
 the **view centre** (max of the meridian and parallel pixel derivatives,
 relative to the fitted orthographic globe).
+
 - Orthographic keeps `scale / initialScale` exactly.
 - For Mercator, the poles refine when they are centred.
-- *Implementation note:* taking the maximum over the whole visible view was
+- _Implementation note:_ taking the maximum over the whole visible view was
   tried and rejected. At low zoom the magnified poles dominate, and as they
-  leave the frame the level *drops* while zooming in.
+  leave the frame the level _drops_ while zooming in.
 - `MIN_AUTO_LEVEL`, hysteresis and quantisation are unchanged.
 - The zoom ratio (regional ADM1/ADM2 thresholds, `levelForZoom`) is
   `scale / fittedScale(projection)`. Each projection gets its own fitted
@@ -172,18 +191,18 @@ inverse at `minimap.mjs:14-26`.
 
 ## Files touched
 
-| File                                   | Change                                                             |
-| -------------------------------------- | ------------------------------------------------------------------ |
-| `examples/globe/projections.mjs`       | **new** registry, fit, cone, anchor solver, LOD ratio              |
-| `examples/globe/cull.mjs`              | `viewCone(projection, state)`, sampled cap, full-world fallback    |
-| `examples/globe/map.mjs`               | accept a projection id; use `viewCone`                             |
-| `examples/globe/minimap.mjs`           | outline from inverted samples                                      |
-| `examples/globe/lod.mjs`               | `pixelsPerRadian`                                                  |
-| `examples/globe/interaction.mjs`       | dispatch anchor solver by family; world-family pan                 |
-| `examples/globe/physics.mjs`           | `panY` channel semantics and clamps for the world family           |
-| `quadstream-globe/src/globe/runtime.mjs` | projection state, persistence, URL param, switch handler         |
-| `quadstream-globe/src/App.tsx`         | drop-down                                                          |
-| `docs/GLOBE.md`, `CHANGELOG.md`        | new "Projections" section, limits                                  |
+| File                                     | Change                                                          |
+| ---------------------------------------- | --------------------------------------------------------------- |
+| `examples/globe/projections.mjs`         | **new** registry, fit, cone, anchor solver, LOD ratio           |
+| `examples/globe/cull.mjs`                | `viewCone(projection, state)`, sampled cap, full-world fallback |
+| `examples/globe/map.mjs`                 | accept a projection id; use `viewCone`                          |
+| `examples/globe/minimap.mjs`             | outline from inverted samples                                   |
+| `examples/globe/lod.mjs`                 | `pixelsPerRadian`                                               |
+| `examples/globe/interaction.mjs`         | dispatch anchor solver by family; world-family pan              |
+| `examples/globe/physics.mjs`             | `panY` channel semantics and clamps for the world family        |
+| `quadstream-globe/src/globe/runtime.mjs` | projection state, persistence, URL param, switch handler        |
+| `quadstream-globe/src/App.tsx`           | drop-down                                                       |
+| `docs/GLOBE.md`, `CHANGELOG.md`          | new "Projections" section, limits                               |
 
 The legacy `examples/globe/index.html` demo gets the shared-module changes
 but no UI; it stays orthographic.
@@ -191,6 +210,7 @@ but no UI; it stays orthographic.
 ## Tests
 
 **Node (`test/`):**
+
 - `globe-projections.test.mjs`: registry and fit, with every projection
   rendering the 110m atlas without NaN path output.
 - `globe-cull.test.mjs`: for each projection and random views (poles,
@@ -205,6 +225,7 @@ but no UI; it stays orthographic.
   equator, capped at +2.
 
 **Browser (Playwright, Chromium + WebKit):**
+
 - Select each projection and reach ready with no console errors.
 - Original vs full-detail pixel comparison per projection (reuse the
   existing harness).
@@ -245,7 +266,7 @@ GLOBE.md.
 - **Stereographic is the only new globe-family projection.** If the
   generic solver proves fiddly near the clip angle, swap it for Azimuthal
   Equal Area or drop it to a follow-up and ship four.
-- **Open:** should the dropdown hold five options *including* orthographic,
+- **Open:** should the dropdown hold five options _including_ orthographic,
   or orthographic plus five? This scope assumes plus five.
 
 ## Suggested commit sequence

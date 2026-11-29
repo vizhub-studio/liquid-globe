@@ -147,10 +147,7 @@ export function createProjectionKit(d3) {
       translation = state.translation ?? [width / 2, height / 2];
     if (def.family === "globe")
       return projection.rotate(rotation).scale(scale).translate(translation);
-    projection
-      .rotate([rotation[0], 0, 0])
-      .scale(scale)
-      .translate([0, 0]);
+    projection.rotate([rotation[0], 0, 0]).scale(scale).translate([0, 0]);
     const c = projection([-rotation[0], -rotation[1]]) ?? [0, 0];
     return projection.translate([translation[0] - c[0], translation[1] - c[1]]);
   }
@@ -252,8 +249,7 @@ export function createProjectionKit(d3) {
   // Gauss-Newton on the two camera-centre channels with a numeric Jacobian,
   // starting from the current view, and keep the best iterate.
   function solveRotation(state, point, x, y, scale = state.scale) {
-    if (isOrthographic(state))
-      return anchorRotation(state, point, x, y, scale);
+    if (isOrthographic(state)) return anchorRotation(state, point, x, y, scale);
     const keep = [state.rotation[0], state.rotation[1], 0];
     if (!point || !Number.isFinite(x) || !Number.isFinite(y) || !(scale > 0))
       return keep;

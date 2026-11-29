@@ -55,7 +55,9 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("rendering defaults and bounded neighborhood controls reset on reload", async ({ page }) => {
+test("rendering defaults and bounded neighborhood controls reset on reload", async ({
+  page,
+}) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   await page.goto(entry + "?fixture=1");
   await page.locator("#settings-toggle").click();
