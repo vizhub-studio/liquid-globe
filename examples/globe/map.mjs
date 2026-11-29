@@ -8,17 +8,13 @@ import { createSphericalLineClipper } from "../../dist/index.js";
 import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
 import { countryCode } from "./geographic-focus.mjs";
-
-// Alternate a subtle light/dark overlay every 500 ms; reduced motion stays static.
-export function subdivisionPulseAlpha(time, reducedMotion = false) {
-  if (reducedMotion) return 0.045;
-  return Math.floor(time / 500) % 2 === 0 ? 0.03 : -0.03;
-}
 import {
   cellBoundary,
   createCellIndex,
   createCellTraversal,
 } from "./quadtree-overlay.mjs";
+
+export { subdivisionPulseAlpha } from "./pulse.mjs";
 
 function geometryRings(geometry) {
   if (geometry?.type === "Polygon") return geometry.coordinates;
@@ -192,18 +188,26 @@ export function createGlobeRenderer(
         }
       }
       const parents = state.loadingParents ?? [];
-      const alpha = state.loadingPulseAlpha ?? 0;
-      if (parents.length && alpha !== 0) {
+      // A number pulses every parent together; a (key) => number function gives
+      // each parent its own alpha. Keys: "CAN" for a country, "USA:36" for a state.
+      const pulse = state.loadingPulseAlpha ?? 0;
+      if (parents.length && (typeof pulse === "function" || pulse !== 0)) {
         ctx.save();
-        ctx.globalAlpha = Math.abs(alpha);
-        ctx.fillStyle = alpha > 0 ? "#ffffff" : "#000000";
+        // Sets the fill for one parent; false means it is idle this frame.
+        const paint = (parentKey) => {
+          const alpha = typeof pulse === "function" ? pulse(parentKey) : pulse;
+          if (!alpha) return false;
+          ctx.globalAlpha = Math.abs(alpha);
+          ctx.fillStyle = alpha > 0 ? "#ffffff" : "#000000";
+          return true;
+        };
         const countries = new Set(
           parents.filter((p) => !p.stateId).map((p) => p.country),
         );
         for (const feature of target.features) {
           const code = countryCode(feature);
           if (countries.has(code)) {
-            drawShape(feature, true, false);
+            if (paint(code)) drawShape(feature, true, false);
             continue;
           }
           if (code !== "USA") continue;
@@ -216,7 +220,8 @@ export function createGlobeRenderer(
           ctx.clip();
           for (const parent of states) {
             const polygon = state.loadingStateFeatures?.get(parent.stateId);
-            if (polygon) drawShape(polygon, true, false);
+            if (polygon && paint(code + ":" + parent.stateId))
+              drawShape(polygon, true, false);
           }
           ctx.restore();
         }
