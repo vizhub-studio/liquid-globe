@@ -1,13 +1,10 @@
 // Adapted from VizHub rPa9vFJ0kEvpjaJn-280C (MIT). Geometry only.
-import {
-  filterVisibleFeatures,
-  orthographicViewCone,
-  renderLineCone,
-} from "./cull.mjs";
+import { filterVisibleFeatures, renderLineCone } from "./cull.mjs";
 import { createSphericalLineClipper } from "../../dist/index.js";
 import { createViewClipper } from "./clip.mjs";
 import { createFrameBatches } from "./frame-batches.mjs";
 import { countryCode } from "./geographic-focus.mjs";
+import { createProjectionKit, normalizeProjectionId } from "./projections.mjs";
 
 // Alternate a subtle light/dark overlay every 500 ms; reduced motion stays static.
 export function subdivisionPulseAlpha(time, reducedMotion = false) {
@@ -57,10 +54,25 @@ export function createGlobeRenderer(
   ctx,
   { cull = false, clip = false, onQuadtreeStats } = {},
 ) {
-  const projection = d3.geoOrthographic(),
-    path = d3.geoPath(projection, ctx),
-    graticule = d3.geoGraticule()(),
-    finePrecision = projection.precision();
+  const kit = createProjectionKit(d3),
+    views = new Map(),
+    graticule = d3.geoGraticule()();
+  // One projection and path per projection id; orthographic is the default.
+  function viewFor(id) {
+    id = normalizeProjectionId(id);
+    let view = views.get(id);
+    if (!view) {
+      const projection = kit.instance(id);
+      view = {
+        projection,
+        path: d3.geoPath(projection, ctx),
+        finePrecision: projection.precision(),
+      };
+      views.set(id, view);
+    }
+    return view;
+  }
+  let { projection, path, finePrecision } = viewFor();
   const sphere = { type: "Sphere" };
   const capCache = cull || clip ? new WeakMap() : null;
   let quadtreeStats;
@@ -98,11 +110,14 @@ export function createGlobeRenderer(
       interacting,
       dpr = 1,
     } = state;
-    const cone = orthographicViewCone(state);
+    ({ projection, path, finePrecision } = viewFor(state.projection));
+    const cone = state.viewCone ?? kit.viewCone(state);
+    // Downstream clip/cull helpers read the injected cone from the state.
+    state = { ...state, viewCone: cone };
     const lineCone = renderLineCone(state, cone);
     const lineStats = {};
     function visibleLines(geometry, category) {
-      if (!cull && !clip) return geometry;
+      if ((!cull && !clip) || lineCone.full) return geometry;
       const started = performance.now();
       const { geometry: visible, stats } = lineClipper(geometry, lineCone);
       const totals = (lineStats[category] ??= {
@@ -134,7 +149,7 @@ export function createGlobeRenderer(
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    projection.rotate(rotation).scale(scale).translate(translation);
+    kit.configure({ ...state, rotation, scale, translation }, projection);
     ctx.save();
     const key = `${width}x${height}`;
     if (key !== oceanKey) {
@@ -166,7 +181,10 @@ export function createGlobeRenderer(
     ctx.lineWidth = 0.5;
     let target = geojson,
       stats = null;
-    if (clipper) {
+    if (cone.full) {
+      // The whole map is in view: D3 does all clipping.
+      stats = clipper ? { mode: "full", rebuilt: false } : null;
+    } else if (clipper) {
       const res = clipper(geojson, state, source);
       target = res.geojson;
       stats = res.stats;
@@ -331,7 +349,7 @@ export function createGlobeRenderer(
             }
             traversal.step((cell) => {
               const before = performance.now();
-              const edges = cellBoundary(cell, cone);
+              const edges = cellBoundary(cell, cone.full ? null : cone);
               const boundary = edges && visibleLines(edges, "quadtree");
               metrics.geometryMs += performance.now() - before;
               if (!boundary) return false;

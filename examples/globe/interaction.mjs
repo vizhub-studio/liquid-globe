@@ -10,6 +10,9 @@ export function createGlobeInteraction({
   onStart = () => {},
   setTimer = setTimeout,
   clearTimer = clearTimeout,
+  // Projection-aware anchoring; defaults are the analytic orthographic solver.
+  anchorAt = globeAnchor,
+  solveRotation = anchorRotation,
 }) {
   const pointers = new Map();
   let dragAnchor = null,
@@ -39,12 +42,12 @@ export function createGlobeInteraction({
     pinch = null;
     if (pointers.size === 1) {
       const [{ x, y }] = pointers.values();
-      dragAnchor = globeAnchor(state, x, y);
+      dragAnchor = anchorAt(state, x, y);
     } else if (pointers.size === 2) {
       pinch = {
         distance: distance(),
         scale: state.scale,
-        anchor: globeAnchor(state, ...midpoint()),
+        anchor: anchorAt(state, ...midpoint()),
       };
     }
   };
@@ -65,7 +68,7 @@ export function createGlobeInteraction({
       const state = getState();
       if (pointers.size === 1) {
         if (!dragAnchor || (x === old.x && y === old.y)) return;
-        update({ rotation: anchorRotation(state, dragAnchor, x, y) });
+        update({ rotation: solveRotation(state, dragAnchor, x, y) });
       } else if (pointers.size === 2) {
         const d = distance();
         if (!pinch || pinch.distance <= 0) {
@@ -80,7 +83,7 @@ export function createGlobeInteraction({
           scale,
           ...(pinch.anchor
             ? {
-                rotation: anchorRotation(
+                rotation: solveRotation(
                   state,
                   pinch.anchor,
                   ...midpoint(),
@@ -102,7 +105,7 @@ export function createGlobeInteraction({
       if (first) onStart();
       const s = getState();
       // Start from the visible point; subsequent events accumulate on the goal.
-      const anchor = globeAnchor(first ? getRenderedState() : s, x, y);
+      const anchor = anchorAt(first ? getRenderedState() : s, x, y);
       wheeling = true;
       sync();
       const scale = clamp(
@@ -112,7 +115,7 @@ export function createGlobeInteraction({
       update({
         scale,
         ...(anchor && scale !== s.scale
-          ? { rotation: anchorRotation(s, anchor, x, y, scale) }
+          ? { rotation: solveRotation(s, anchor, x, y, scale) }
           : {}),
       });
       if (wheelTimer !== null) clearTimer(wheelTimer);
@@ -207,8 +210,18 @@ export function attachGlobeInteraction(canvas, controller) {
     canvas.style.cursor = "grab";
   };
 }
-export function resizedView(state, width, height, margin = 20) {
-  const initialScale = Math.max(1, (Math.min(width, height) - 2 * margin) / 2);
+// `extent` is the projection's unit extent at scale 1 ([2, 2] for the
+// orthographic globe), so initialScale fits the projected sphere to the canvas.
+export function resizedView(state, width, height, margin = 20, extent) {
+  const initialScale = extent
+    ? Math.max(
+        1,
+        Math.min(
+          (width - 2 * margin) / extent[0],
+          (height - 2 * margin) / extent[1],
+        ),
+      )
+    : Math.max(1, (Math.min(width, height) - 2 * margin) / 2);
   const ratio = state.initialScale ? state.scale / state.initialScale : 1;
   return {
     width,

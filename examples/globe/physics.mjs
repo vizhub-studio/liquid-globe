@@ -168,8 +168,13 @@ export function createCamera({
       pv[0] = pv[1] = 0;
     },
     setLimits(next) {
-      lo[2] = next.zMin;
-      hi[2] = next.zMax;
+      if (next.zMin !== undefined) lo[2] = next.zMin;
+      if (next.zMax !== undefined) hi[2] = next.zMax;
+      // Latitude bound for the view centre (degrees), e.g. 80 for Mercator.
+      if (next.latMax !== undefined) {
+        lo[1] = -next.latMax;
+        hi[1] = next.latMax;
+      }
       clampGoal();
     },
     advance(dt) {
