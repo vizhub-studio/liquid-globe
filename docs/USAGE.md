@@ -148,7 +148,7 @@ dataset.query(options?: {
 }): Promise<QueryResult>
 ```
 
-`QuadstreamDataset` exposes `topology`, `quadtree`, and `arcTrees` for
+Create datasets through the async build functions or their async class `create` methods; direct dataset constructors are private. `QuadstreamDataset` exposes `topology`, `quadtree`, and `arcTrees` for
 inspection. `QueryResult` contains `geojson`, the requested `level`, `valid`,
 `usedFallback`, `selectedFeatures`, and `selectedVertices`. `level` ranges
 from `0` through `maxLevel - 1`; the default is the finest level. `bounds`

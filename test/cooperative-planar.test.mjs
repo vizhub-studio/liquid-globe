@@ -35,3 +35,21 @@ test("cooperative partition query is a stable snapshot during concurrent ingesti
   assert.deepEqual(await session.query({level:19}),session.querySync({level:19}));
   assert.equal((await session.query({level:19})).complete,true);
 });
+
+test("canonical planar build and session query are promises", async () => {
+  const build = buildQuadstream(line);
+  assert.ok(build instanceof Promise);
+  const dataset = await build;
+  const query = dataset.query({level:19});
+  assert.ok(query instanceof Promise);
+  assert.equal((await query).valid,true);
+  const {manifest} = exportPartitions(dataset,{fileDepth:2});
+  const session = new QuadstreamSession(manifest);
+  const pending = session.query({level:19});
+  assert.ok(pending instanceof Promise);
+  assert.equal((await pending).complete,false);
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(buildQuadstream(line,{signal:controller.signal}),{name:"AbortError"});
+  await assert.rejects(session.query({signal:controller.signal}),{name:"AbortError"});
+});

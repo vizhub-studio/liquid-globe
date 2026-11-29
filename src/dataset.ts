@@ -32,7 +32,7 @@ export class QuadstreamDataset {
   readonly arcTrees: readonly BlgTree[];
   private readonly featureIndex: ReturnType<typeof createSpatialIndex<number>>;
   private readonly validityCache = new Map<number, boolean>();
-  constructor(
+  private constructor(
     input: FeatureCollection,
     { maxLevel = 20 }: { maxLevel?: number } = {},
     prepared?: PreparedPlanar,
@@ -44,6 +44,15 @@ export class QuadstreamDataset {
     this.featureIndex = createSpatialIndex(
       this.topology.features.map((f, i) => ({ bounds: f.bounds, value: i })),
     );
+  }
+  static async create(input: FeatureCollection, options: { maxLevel?: number } & CooperativeOptions = {}): Promise<QuadstreamDataset> {
+    const prepared = await runCooperative(preparePlanar(input, options.maxLevel ?? 20), options);
+    options.signal?.throwIfAborted();
+    return new QuadstreamDataset(input, options, prepared);
+  }
+  /** @internal Synchronous reference for algorithm parity tests. */
+  static createSync(input: FeatureCollection, options?: { maxLevel?: number }): QuadstreamDataset {
+    return new QuadstreamDataset(input, options);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
   querySync(options: QueryOptions = {}): QueryResult {
@@ -106,12 +115,10 @@ export function buildQuadstreamSync(
   input: FeatureCollection,
   options?: { maxLevel?: number },
 ): QuadstreamDataset {
-  return new QuadstreamDataset(input, options);
+  return QuadstreamDataset.createSync(input, options);
 }
 
 /** Cooperative construction using the same topology and priority algorithms. */
 export async function buildQuadstream(input: FeatureCollection, options: {maxLevel?: number} & CooperativeOptions = {}): Promise<QuadstreamDataset> {
-  const prepared = await runCooperative(preparePlanar(input, options.maxLevel ?? 20), options);
-  options.signal?.throwIfAborted();
-  return new QuadstreamDataset(input, options, prepared);
+  return QuadstreamDataset.create(input, options);
 }

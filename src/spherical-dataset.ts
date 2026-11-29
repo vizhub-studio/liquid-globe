@@ -247,7 +247,7 @@ export class SphericalQuadstreamDataset {
   readonly ringActivation: readonly (readonly number[])[];
   private readonly source: FeatureCollection;
   private readonly signatures: SphericalPolygonSignature[][];
-  constructor(
+  private constructor(
     input: FeatureCollection,
     { maxLevel = 20, alwaysVisiblePolygons }: SphericalBuildOptions = {},
     prepared?: PreparedSpherical,
@@ -370,6 +370,15 @@ export class SphericalQuadstreamDataset {
         );
     return { level, check, run, vis };
   }
+  static async create(input: FeatureCollection, options: SphericalBuildOptions & CooperativeOptions = {}): Promise<SphericalQuadstreamDataset> {
+    const prepared = await runCooperative(prepareSpherical(input, options.maxLevel ?? 20), options);
+    options.signal?.throwIfAborted();
+    return new SphericalQuadstreamDataset(input, options, prepared);
+  }
+  /** @internal Synchronous reference for algorithm parity tests. */
+  static createSync(input: FeatureCollection, options?: SphericalBuildOptions): SphericalQuadstreamDataset {
+    return new SphericalQuadstreamDataset(input, options);
+  }
   /** @internal Synchronous reference for algorithm parity tests. */
   querySync(options: SphericalQueryOptions = {}): QueryResult {
     const s = this.session(options);
@@ -450,12 +459,10 @@ export function buildSphericalQuadstreamSync(
   input: FeatureCollection,
   options?: SphericalBuildOptions,
 ): SphericalQuadstreamDataset {
-  return new SphericalQuadstreamDataset(input, options);
+  return SphericalQuadstreamDataset.createSync(input, options);
 }
 
 /** Cooperative construction with the same deterministic preparation algorithm. */
 export async function buildSphericalQuadstream(input: FeatureCollection, options: SphericalBuildOptions & CooperativeOptions = {}): Promise<SphericalQuadstreamDataset> {
-  const prepared = await runCooperative(prepareSpherical(input, options.maxLevel ?? 20), options);
-  options.signal?.throwIfAborted();
-  return new SphericalQuadstreamDataset(input, options, prepared);
+  return SphericalQuadstreamDataset.create(input, options);
 }
