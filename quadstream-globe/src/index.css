@@ -218,30 +218,62 @@ main {
   height: 100%;
 }
 
-/* Stage-local progress: unknown work is indeterminate rather than a fake percent. */
-#startup-progress {
+/* Stacked loading progress, anchored lower-left. Rows are newest first, so the
+   newest sits on top and the stack grows upward. Unknown work is indeterminate
+   rather than a fake percent. */
+#progress-stack {
   position: absolute;
   z-index: 2;
   left: 16px;
   bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: min(320px, calc(100% - 32px));
-  padding: 12px 16px;
+  pointer-events: none;
+}
+#progress-stack[hidden] {
+  display: none;
+}
+.progress-row {
+  padding: 10px 14px;
   border-radius: 8px;
   background: rgba(15, 23, 42, 0.9);
   color: #fff;
   font-size: 13px;
   text-align: left;
-  pointer-events: none;
 }
-#startup-progress[hidden] {
-  display: none;
-}
-#startup-progress label,
-#startup-progress progress {
+.progress-row label,
+.progress-row progress {
   display: block;
   width: 100%;
 }
-#startup-progress progress {
+.progress-row label {
+  overflow-wrap: anywhere;
+}
+.progress-row progress {
   margin-top: 6px;
   accent-color: #93c5fd;
+}
+.progress-row[data-kind="queued"] {
+  opacity: 0.7;
+}
+.progress-row[data-kind="error"] {
+  color: #ffaaaa;
+}
+.progress-more {
+  padding: 0 4px;
+  font-size: 12px;
+  color: #ddd;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

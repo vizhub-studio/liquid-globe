@@ -41,6 +41,12 @@ import {
   geometryMode,
   internationalMode,
 } from "./geometry-sources.mjs";
+import {
+  createProgressStack,
+  createProgressView,
+  regionalRows,
+  stageText,
+} from "./progress-stack.mjs";
 import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import * as map from "../../../examples/globe/map.mjs";
@@ -85,6 +91,10 @@ export function mountGlobe(root) {
     status = $("status"),
     ctx = canvas.getContext("2d"),
     miniCtx = miniCanvas?.getContext("2d");
+  // Startup work and every in-flight regional layer share one stack.
+  const progressStack = createProgressStack({
+    paint: createProgressView($("progress-stack")),
+  });
   // ?clip=0 restores whole-feature culling only, for A/B comparison.
   const clipEnabled = new URLSearchParams(location.search).get("clip") !== "0";
   const draw = createGlobeRenderer(d3, ctx, {
@@ -215,7 +225,8 @@ export function mountGlobe(root) {
     return resolved;
   }
   const regional = createSharedRegionalLayers({
-    prefetchSource: (url) => geometryCache.prefetch(url),
+    prefetchSource: (url, onProgress) =>
+      geometryCache.prefetch(url, onProgress),
     connectSource: (url, onError, cacheOnly) =>
       geometryCache.connect(url, onError, cacheOnly),
     configs: configs(),
@@ -224,6 +235,9 @@ export function mountGlobe(root) {
         type: "module",
       }),
     onChange: schedule,
+    // Download bytes and build stages change only the progress rows, so they
+    // must not dirty and redraw the scene.
+    onProgress: syncProgress,
   });
   const international = internationalMode(params, transport);
   let catalogStatus = international === "0" ? "disabled" : "loading";
@@ -542,6 +556,8 @@ export function mountGlobe(root) {
           level: targetLevelForView(),
         });
         loadingParents = regional.loadingParents();
+        // Layer phases may have changed (activation, downloads, completion).
+        syncProgress();
       }
       unavailableSubdivision = unavailableCue.update(
         focus,
@@ -557,7 +573,9 @@ export function mountGlobe(root) {
             : undefined,
           unavailableSubdivision,
           loadingParents,
-          loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
+          // Each loading polygon pulses on its own slightly different rhythm.
+          loadingPulseAlpha: (key) =>
+            subdivisionPulseAlpha(time, reducedMotion, key),
           loadingStateFeatures,
           // Cheap path (no glow) while the camera is moving or being driven.
           interacting: state.interacting || moving,
@@ -720,55 +738,27 @@ export function mountGlobe(root) {
       schedule();
     },
   });
-  // Progress arrives from the worker many times per second (every stage change
-  // bypasses the worker's own throttle), so paint at most once per interval and
-  // always show the latest value. Hiding is immediate and cancels pending paints.
-  const PROGRESS_PAINT_MS = 300;
-  let progressTimer = 0,
-    pendingProgress = null,
-    lastProgressPaint = -Infinity;
-  function paintProgress(progress) {
-    const box = $("startup-progress"),
-      bar = $("startup-progress-bar");
-    lastProgressPaint = performance.now();
-    box.hidden = false;
-    const determinate =
-      Number.isFinite(progress.completed) &&
-      Number.isFinite(progress.total) &&
-      progress.total > 0;
-    $("startup-progress-label").textContent =
-      progress.stage +
-      (determinate
-        ? " · " +
-          Math.min(progress.completed, progress.total) +
-          " / " +
-          progress.total
-        : "…");
-    if (determinate) {
-      bar.max = progress.total;
-      bar.value = Math.min(progress.completed, progress.total);
-    } else bar.removeAttribute("value");
-  }
+  // Startup progress is one row in the shared stack: the stack throttles
+  // repaints and keeps the latest value, so worker stage changes cannot flicker.
   function startupProgress(progress) {
-    clearTimeout(progressTimer);
-    progressTimer = 0;
-    pendingProgress = null;
-    if (!progress) {
-      $("startup-progress").hidden = true;
-      return;
-    }
-    const wait = PROGRESS_PAINT_MS - (performance.now() - lastProgressPaint);
-    if ($("startup-progress").hidden || wait <= 0) {
-      paintProgress(progress);
-      return;
-    }
-    pendingProgress = progress;
-    progressTimer = setTimeout(() => {
-      progressTimer = 0;
-      const next = pendingProgress;
-      pendingProgress = null;
-      if (next && !disposed) paintProgress(next);
-    }, wait);
+    if (!progress) progressStack.remove("startup");
+    else
+      progressStack.set("startup", {
+        kind: "progress",
+        text: stageText(progress.stage, progress),
+        completed: progress.completed,
+        total: progress.total,
+      });
+  }
+  // One row per in-flight regional layer. Layers that vanish after reaching
+  // `ready` linger briefly as complete; those that were deactivated disappear.
+  function syncProgress() {
+    const statuses = regional.status();
+    progressStack.sync(
+      "regional",
+      regionalRows(statuses),
+      new Set(statuses.filter((s) => s.active && s.phase === "ready").map((s) => s.id)),
+    );
   }
   function error(e) {
     startupProgress(null);
@@ -792,6 +782,7 @@ export function mountGlobe(root) {
     abort = new AbortController();
     setStatus("Loading geometry…", "loading");
     startupProgress({ stage: "Loading geometry" });
+    syncProgress();
     schedule();
     try {
       let source;
@@ -805,6 +796,16 @@ export function mountGlobe(root) {
       } else {
         const cached = await geometryCache.load(
           geometryAsset("world/" + sourceName + ".json"),
+          false,
+          (p) => {
+            if (id === epoch && !disposed)
+              startupProgress({
+                stage: "Loading geometry",
+                completed: p.loaded,
+                total: p.total,
+                unit: "bytes",
+              });
+          },
         );
         if (id !== epoch || disposed) return;
         atlasBytes = cached.bytes;
@@ -903,7 +904,6 @@ export function mountGlobe(root) {
             frame.vertices +
             " / " +
             frame.sourceVertices +
-            " vertices" +
             (frame.fallbackGroups || frame.invalidGroups
               ? " · source fallback/invalid coarse geometry"
               : ""),
@@ -1016,6 +1016,7 @@ export function mountGlobe(root) {
     detach();
     detachKeyboard();
     observer.disconnect();
+    progressStack.dispose();
     if (raf) cancelAnimationFrame(raf);
   }
   listen(window, "pagehide", (e) => {
