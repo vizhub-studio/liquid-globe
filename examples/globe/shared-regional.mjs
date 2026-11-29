@@ -302,13 +302,15 @@ export function createSharedRegionalLayers({
         const template = layers.find(
           (l) => l.config.id === "us-counties",
         )?.config;
-        const id = "us-counties-" + focus.state;
-        if (template && !layers.some((l) => l.config.id === id))
-          layers.push({
-            config: { ...template, id, stateId: focus.state },
-            active: false,
-            phase: "idle",
-          });
+        for (const stateId of focus.states ?? [focus.state]) {
+          const id = "us-counties-" + stateId;
+          if (template && !layers.some((l) => l.config.id === id))
+            layers.push({
+              config: { ...template, id, stateId },
+              active: false,
+              phase: "idle",
+            });
+        }
       }
       const cone = orthographicViewCone(state);
       const distance = (l) =>
