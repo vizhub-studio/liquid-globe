@@ -754,11 +754,10 @@ export function mountGlobe(root) {
   // `ready` linger briefly as complete; those that were deactivated disappear.
   function syncProgress() {
     const statuses = regional.status();
-    progressStack.sync(
-      "regional",
-      regionalRows(statuses),
-      new Set(statuses.filter((s) => s.active && s.phase === "ready").map((s) => s.id)),
+    const done = new Set(
+      statuses.filter((s) => s.active && s.phase === "ready").map((s) => s.id),
     );
+    progressStack.sync("regional", regionalRows(statuses), done);
   }
   function error(e) {
     startupProgress(null);
@@ -904,6 +903,7 @@ export function mountGlobe(root) {
             frame.vertices +
             " / " +
             frame.sourceVertices +
+            " vertices" +
             (frame.fallbackGroups || frame.invalidGroups
               ? " · source fallback/invalid coarse geometry"
               : ""),
