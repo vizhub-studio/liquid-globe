@@ -45,7 +45,7 @@ same (131 polygons at LOD 4 versus 272 at 1 px).
    - Add a `collapsed: "restore" | "drop"` option to `reconstructFeature`
      (default `restore`, so existing behavior and tests are unchanged). Drop
      returns an empty path when fewer than 3 distinct vertices are selected.
-   - `SphericalQuadstreamDataset.query` / `queryInterruptible` take
+   - `SphericalLiquidGlobeDataset.query` / `queryInterruptible` take
      `dropCollapsed`. Validity `check` strips rings with fewer than 3 distinct
      vertices (outer ring collapsed means the whole polygon is skipped, a
      collapsed hole is skipped) before `validSphericalPolygon`, and still
@@ -107,7 +107,7 @@ profile of a 10-step wheel zoom, and screenshots at LOD 4 and 6 before and after
 ## Implementation status (done)
 
 Delivered as one change: `collapsedRingPolicy: "drop"` on
-`SphericalQuadstreamDataset.query` / `queryInterruptible` (default `"restore"`,
+`SphericalLiquidGlobeDataset.query` / `queryInterruptible` (default `"restore"`,
 unchanged), used by the globe example. The pixel machinery (`minPx`, `?minpx`,
 `#min-px`, `small.mjs`, renderer and minimap drops, worker and client
 plumbing) is deleted; `plans/ISLAND_CULL_TREE.md` is superseded.

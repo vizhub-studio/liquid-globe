@@ -12,14 +12,14 @@
 >   to ±80°.
 > - LOD uses the local scale at the view centre only (see §4).
 > - Node tests are in `test/globe-projections.test.mjs`; the browser test is
->   in `quadstream-globe/test/browser/scaffold.spec.mjs`. Per-projection
+>   in `liquid-globe-app/test/browser/scaffold.spec.mjs`. Per-projection
 >   pixel comparisons and the Equal Earth bench are still to do.
 
 ## Goal
 
 Add a **Projection** drop-down to the globe's Settings → Rendering panel with
 the current orthographic globe (default, unchanged) plus five popular D3
-projections. Everything else in the demo (Quadstream vs Original mode, LOD
+projections. Everything else in the demo (Liquid Globe vs Original mode, LOD
 slider, quadtree overlay, regional ADM1/ADM2 layers, minimap, smooth
 navigation, keyboard flight) keeps working in every projection.
 
@@ -40,7 +40,7 @@ dependencies** (Robinson/Winkel tripel would need `d3-geo-projection`).
 The spherical engine is already projection-independent:
 
 - The hierarchy lives on six cube faces of the unit sphere
-  (`buildSphericalQuadstream`); vertex priorities, BLG trees, the
+  (`buildSphericalLiquidGlobe`); vertex priorities, BLG trees, the
   topology-safe activation thresholds and tree-native island visibility are
   all computed in 3D, with no screen or projection input.
 - Queries take only a level (`query({ level })`); they are never
@@ -200,8 +200,8 @@ inverse at `minimap.mjs:14-26`.
 | `examples/globe/lod.mjs`                 | `pixelsPerRadian`                                               |
 | `examples/globe/interaction.mjs`         | dispatch anchor solver by family; world-family pan              |
 | `examples/globe/physics.mjs`             | `panY` channel semantics and clamps for the world family        |
-| `quadstream-globe/src/globe/runtime.mjs` | projection state, persistence, URL param, switch handler        |
-| `quadstream-globe/src/App.tsx`           | drop-down                                                       |
+| `liquid-globe-app/src/globe/runtime.mjs` | projection state, persistence, URL param, switch handler        |
+| `liquid-globe-app/src/App.tsx`           | drop-down                                                       |
 | `docs/GLOBE.md`, `CHANGELOG.md`          | new "Projections" section, limits                               |
 
 The legacy `examples/globe/index.html` demo gets the shared-module changes
@@ -243,7 +243,7 @@ GLOBE.md.
 1. With no stored preference and no URL parameter, the demo is
    pixel-identical and behaviour-identical to `main`.
 2. Every projection supports:
-   - Quadstream and Original modes
+   - Liquid Globe and Original modes
    - auto and manual LOD
    - the quadtree overlay
    - regional layers

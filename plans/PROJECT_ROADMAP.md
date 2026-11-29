@@ -1,4 +1,4 @@
-# Quadstream project roadmap
+# Liquid Globe project roadmap
 
 **Status:** proposed follow-on work after the combined TypeScript modernization PR. This document does not authorize merges, releases or VizHub deployment. Every follow-on PR targets the repository's default branch directly (no stacked PRs). Update scope and acceptance criteria when benchmarks or correctness findings require it.
 
@@ -28,9 +28,9 @@ The [interactive algorithmic performance roadmap](INTERACTIVE_ALGORITHMIC_PERFOR
 
 ### PR8 — CLI and standards-based geographic adapters
 
-**Goal:** make Quadstream useful from the terminal and interoperable with common web cartographic tools.
+**Goal:** make Liquid Globe useful from the terminal and interoperable with common web cartographic tools.
 
-- Add `quadstream build`, `validate`, `inspect`, `query`, and `benchmark` commands with streaming-friendly file IO, documented exit codes, size caps and meaningful error messages.
+- Add `liquid-globe build`, `validate`, `inspect`, `query`, and `benchmark` commands with streaming-friendly file IO, documented exit codes, size caps and meaningful error messages.
 - Support GeoJSON and TopoJSON import/export in separate adapters; preserve shared arcs, holes and feature properties. Define precise coordinate reference system and antimeridian policies.
 - Add explicit schemas for manifests and protocol compatibility across versions; optional standard Mapbox Vector Tile export must be tested against independent decoders.
 - Expose examples of staging static output in ordinary object storage. No VizHub-only API or credentials.
@@ -66,7 +66,7 @@ sign-off are confirmed. This PR does not publish to npm or change algorithms.
 
 ### PR10 — Algorithm hardening, production benchmarks and v0.1.0 release
 
-**Goal:** quantify whether Quadstream offers differentiated value compared with modern alternatives.
+**Goal:** quantify whether Liquid Globe offers differentiated value compared with modern alternatives.
 
 - Add historical Vietnam/Africa/Florida fixtures with expected topology outcomes, adversarial near-coincident borders, dateline cases, junctions and complex nested holes.
 - Replace quadratic validation in production path with a scalable, well-tested geometric validator while retaining the reference oracle.
@@ -107,11 +107,11 @@ sign-off are confirmed. This PR does not publish to npm or change algorithms.
 
 **V3 — Dynamic choropleth user workflow:** join geography identifiers to semantically described data measures, scaffold interactive maps from a VizHub template, enable published/private visibility rules, and record activation, load latency, bytes transferred and renderer errors.
 
-**V4 — Production readiness decision:** compare real-world performance and maintenance cost with standard vector-tile workflows before enabling Quadstream by default. Explicit rollback, error budgets, authorization and source lineage requirements apply.
+**V4 — Production readiness decision:** compare real-world performance and maintenance cost with standard vector-tile workflows before enabling Liquid Globe by default. Explicit rollback, error budgets, authorization and source lineage requirements apply.
 
 ## Governance
 
 - Continue using direct-to-main PRs with serial dependency-aware implementation, unless a planned PR is truly independent.
-- Keep Quadstream core free of VizHub-specific imports, accounts, databases and API endpoints.
+- Keep Liquid Globe core free of VizHub-specific imports, accounts, databases and API endpoints.
 - Publish accurate local validation commands/logs; GitHub CI being unavailable is neither a passing nor a failing result.
 - Do not infer npm publication or production deployment from a merged source PR.

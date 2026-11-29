@@ -1,4 +1,4 @@
-# Quadstream orthographic globe follow-up
+# Liquid Globe orthographic globe follow-up
 
 The previous React/city-label proposal is superseded for the standalone demo. PR9b-1 landed the spherical reference geometry engine. PR9b-2 adapts the simpler [VizHub globe](https://vizhub.com/viz/rPa9vFJ0kEvpjaJn-280C) with no data overlays and a dedicated pointer controller. See [implemented demo and acceptance gates](../docs/GLOBE.md).
 
@@ -12,9 +12,9 @@ The previous React/city-label proposal is superseded for the standalone demo. PR
 
 ## Earlier design (historical)
 
-# Follow-up: Quadstream + D3 orthographic globe (PR9b, proposed)
+# Follow-up: Liquid Globe + D3 orthographic globe (PR9b, proposed)
 
-This is a distinct, direct-to-default-branch follow-up to PR9. Graft Quadstream
+This is a distinct, direct-to-default-branch follow-up to PR9. Graft Liquid Globe
 onto the existing React/D3 orthographic globe supplied by the maintainer in
 the project conversation (2026-11-23); retain its UI and rendering architecture.
 Do not replace it with the equirectangular Canvas or MapLibre example.
@@ -37,7 +37,7 @@ Do not replace it with the equirectangular Canvas or MapLibre example.
 ## Critical spherical geometry distinction
 
 D3 projects longitude/latitude onto a sphere and draws geodesic segments; the
-current Quadstream quadtree, ring predicates and bounding-box index are planar.
+current Liquid Globe quadtree, ring predicates and bounding-box index are planar.
 Feeding world-atlas directly into the current engine is NOT a correct spherical
 implementation. In particular, changing ring winding can turn a country into
 its spherical complement in D3 (D3's spherical convention differs from RFC 7946).
@@ -98,7 +98,7 @@ cannot be safely culled using an ordinary longitude/latitude bounding box.
   preserve zoom/drag semantics and visual-editor config, and clean up listeners
   correctly. Resize handling should preserve user zoom ratio and recenter.
 - Add optional diagnostics: current/target level, vertices vs original, bytes
-  received, cache hits, request latency, fallback, and an original/Quadstream
+  received, cache hits, request latency, fallback, and an original/Liquid Globe
   comparison toggle. Keep controls unobtrusive and accessible.
 - Provide a self-hostable build and a VizHub-compatible example once artifacts
   can be served from immutable URLs. Do not rely on an unpublished npm package
