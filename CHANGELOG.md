@@ -20,3 +20,6 @@ First planned experimental npm release of the modern Quadstream library.
   orthographic globe. View-layer only: no worker rebuild or refetch.
 - MIT license for modern implementation; legacy license terms preserved.
 - ESM package, TypeScript declarations and clean-install tarball validation.
+
+No spherical network streaming, production scalability or physical mobile
+parity is claimed. Publication requires separate sign-off.
