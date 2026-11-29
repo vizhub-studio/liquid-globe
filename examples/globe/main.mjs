@@ -343,7 +343,6 @@ let loadingParents = [],
 function schedule(dirty = true) {
   if (dirty) {
     sceneDirty = true;
-    draw.cancelQuadtree();
   }
   if (raf || disposed) return;
   raf = requestAnimationFrame((time) => {
@@ -562,6 +561,7 @@ function error(e) {
   schedule();
 }
 async function init() {
+  draw.cancelQuadtree();
   const id = ++epoch;
   ready = false;
   regional.reset();
