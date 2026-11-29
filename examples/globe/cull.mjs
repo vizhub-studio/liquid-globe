@@ -57,6 +57,8 @@ export function orthographicViewCone({
 // A render cone includes a small screen-space guard for strokes, antialiasing
 // and projection resampling. D3 remains responsible for exact limb clipping.
 export function renderLineCone(state, cone = orthographicViewCone(state)) {
+  // A full-sphere cone (non-orthographic world view) is never line-clipped.
+  if (cone.full) return cone;
   const { scale = 1 } = state;
   const radius = Math.asin(
     Math.min(1, Math.sin(cone.viewRadius) + 4 / Math.max(1, scale)),

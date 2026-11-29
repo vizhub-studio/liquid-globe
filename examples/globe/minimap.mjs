@@ -1,11 +1,14 @@
 import { createSphericalLineClipper } from "../../dist/index.js";
-import {
-  filterVisibleFeatures,
-  orthographicViewCone,
-  renderLineCone,
-} from "./cull.mjs";
+import { filterVisibleFeatures, renderLineCone } from "./cull.mjs";
+import { createProjectionKit, isOrthographic } from "./projections.mjs";
 
-export function projectedViewportRing(d3, state, samplesPerEdge = 20) {
+export function projectedViewportRing(d3, state, samplesPerEdge = 20, kit) {
+  // Other projections: invert the main projection along the canvas edge.
+  if (!isOrthographic(state))
+    return (kit ?? createProjectionKit(d3)).viewportOutline(
+      state,
+      samplesPerEdge,
+    );
   const { width, height, rotation, scale, translation } = state;
   if (!width || !height || !(scale > 0)) return null;
   const tx = translation?.[0] ?? width / 2,
@@ -57,7 +60,8 @@ export function createMinimapRenderer(d3, ctx) {
     graticule = d3.geoGraticule()(),
     sphere = { type: "Sphere" },
     capCache = new WeakMap(),
-    lineClipper = createSphericalLineClipper({ preserveSegments: true });
+    lineClipper = createSphericalLineClipper({ preserveSegments: true }),
+    kit = createProjectionKit(d3);
 
   // Undefined means a standalone minimap; explicit null means no land drawn.
   return (state, full, visible) => {
@@ -123,23 +127,32 @@ export function createMinimapRenderer(d3, ctx) {
       ctx.stroke();
     }
 
-    // Culling cone boundary (dashed sky-blue).
-    const cone = orthographicViewCone(state),
-      coneFeature = d3
+    // Culling cone boundary (dashed sky-blue); a full-sphere cone has none.
+    const cone = state.viewCone ?? kit.viewCone(state);
+    if (!cone.full) {
+      const coneFeature = d3
         .geoCircle()
-        .center([-state.rotation[0], -state.rotation[1]])
+        .center(
+          isOrthographic(state)
+            ? [-state.rotation[0], -state.rotation[1]]
+            : [
+                Math.atan2(cone.vy, cone.vx) * (180 / Math.PI),
+                Math.asin(Math.max(-1, Math.min(1, cone.vz))) * (180 / Math.PI),
+              ],
+        )
         .radius((cone.viewRadius * 180) / Math.PI)();
-    ctx.globalAlpha = 0.75;
-    ctx.strokeStyle = "#38bdf8";
-    ctx.lineWidth = 1;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    path(coneFeature);
-    ctx.stroke();
-    ctx.setLineDash([]);
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      path(coneFeature);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     // Projected screen viewport boundary (solid amber).
-    const viewport = projectedViewportRing(d3, state);
+    const viewport = projectedViewportRing(d3, state, 20, kit);
     if (viewport) {
       ctx.globalAlpha = 0.95;
       ctx.strokeStyle = "#fbbf24";
