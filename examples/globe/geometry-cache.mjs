@@ -64,7 +64,43 @@ export function createGeometryCache({
     downloads = 0,
     failures = 0;
   const counts = new Map();
-  function load(url) {
+  // Download progress listeners per in-flight URL. Callers that join an
+  // in-flight request listen too and get the most recent value immediately.
+  const listeners = new Map(),
+    lastProgress = new Map();
+  function listen(key, onProgress) {
+    if (!onProgress) return;
+    let set = listeners.get(key);
+    if (!set) listeners.set(key, (set = new Set()));
+    set.add(onProgress);
+    const last = lastProgress.get(key);
+    if (last) onProgress(last);
+  }
+  function emit(key, loaded, total) {
+    // Content-Length is the encoded size but the stream yields decoded bytes,
+    // so a compressed response can overshoot it. Once it does, the total is
+    // meaningless and progress becomes indeterminate (bytes only).
+    const progress = total > 0 && loaded <= total ? { loaded, total } : { loaded };
+    lastProgress.set(key, progress);
+    for (const fn of listeners.get(key) ?? []) fn(progress);
+  }
+  async function readText(response, key) {
+    const reader = listeners.has(key) ? response.body?.getReader?.() : undefined;
+    if (!reader) return response.text();
+    const total = Number(response.headers?.get?.("content-length")),
+      decoder = new TextDecoder();
+    let loaded = 0,
+      text = "";
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      text += decoder.decode(value, { stream: true });
+      emit(key, loaded, total);
+    }
+    return text + decoder.decode();
+  }
+  function load(url, onProgress) {
     const key = new URL(url, baseUrl).href;
     if (lifetime.signal.aborted)
       return Promise.reject(new DOMException("Disposed", "AbortError"));
@@ -75,16 +111,18 @@ export function createGeometryCache({
     }
     if (pending.has(key)) {
       joined++;
+      listen(key, onProgress);
       return pending.get(key);
     }
     downloads++;
     counts.set(key, (counts.get(key) ?? 0) + 1);
+    listen(key, onProgress);
     const promise = Promise.resolve()
       .then(() => fetcher(key, { signal: lifetime.signal }))
       .then(async (response) => {
         if (!response.ok)
           throw new Error("Geometry HTTP " + response.status + ": " + key);
-        const text = await response.text();
+        const text = await readText(response, key);
         const bytes = new TextEncoder().encode(text).length;
         const value = { data: JSON.parse(text), bytes };
         if (!lifetime.signal.aborted) ready.set(key, value, bytes * 4 + 128);
@@ -94,7 +132,11 @@ export function createGeometryCache({
         failures++;
         throw error;
       })
-      .finally(() => pending.delete(key));
+      .finally(() => {
+        pending.delete(key);
+        listeners.delete(key);
+        lastProgress.delete(key);
+      });
     pending.set(key, promise);
     return promise;
   }

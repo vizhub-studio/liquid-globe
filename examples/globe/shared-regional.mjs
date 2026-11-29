@@ -20,12 +20,15 @@ const datasetKey = (c) =>
   ]);
 
 // The camera owns eligibility. Completion callbacks only request a new camera update.
+// `onProgress` is for progress-only changes (download bytes, build stages) that
+// need no scene redraw; it defaults to `onChange` for callers that don't care.
 export function createSharedRegionalLayers({
   configs,
   createWorker,
   prefetchSource,
   connectSource,
   onChange = () => {},
+  onProgress = onChange,
   maxPreparedBytes = 256 * MiB,
 }) {
   const layers = configs.map((config) => ({
@@ -58,11 +61,18 @@ export function createSharedRegionalLayers({
     layer.phase = "downloading";
     layer.download = true;
     Promise.resolve()
-      .then(() => prefetchSource(layer.config.url))
+      .then(() =>
+        prefetchSource(layer.config.url, (progress) => {
+          if (token !== generation) return;
+          layer.downloadProgress = progress;
+          onProgress();
+        }),
+      )
       .then(
         (result) => {
           if (token !== generation) return;
           layer.download = false;
+          layer.downloadProgress = undefined;
           // Oversized sources stay usable through a transient reservation in
           // the source worker even though they cannot be LRU-retained.
           if (result.cacheable === false && !result.reserved)
@@ -76,6 +86,7 @@ export function createSharedRegionalLayers({
         (error) => {
           if (token !== generation) return;
           layer.download = false;
+          layer.downloadProgress = undefined;
           fail(layer, error);
           onChange();
         },
@@ -110,7 +121,7 @@ export function createSharedRegionalLayers({
       }
       if (data.type === "progress") {
         layer.progress = data.progress;
-        onChange();
+        onProgress();
         return;
       }
       const { cancelled, cells, cancelAt } = job;
@@ -238,6 +249,8 @@ export function createSharedRegionalLayers({
         error: undefined,
         sourceReady: false,
         download: false,
+        downloadProgress: undefined,
+        progress: undefined,
       });
   }
   return {
@@ -288,15 +301,26 @@ export function createSharedRegionalLayers({
       return [...parents.values()];
     },
     status: () =>
-      layers.map(({ config, active, phase, error, rendered, progress }) => ({
-        id: config.id,
-        active,
-        phase,
-        error,
-        rendered,
-        progress,
-        warm: !active && prepared.has(datasetKey(config)),
-      })),
+      layers.map(
+        ({
+          config,
+          active,
+          phase,
+          error,
+          rendered,
+          progress,
+          downloadProgress,
+        }) => ({
+          id: config.id,
+          active,
+          phase,
+          error,
+          rendered,
+          progress,
+          downloadProgress,
+          warm: !active && prepared.has(datasetKey(config)),
+        }),
+      ),
     update(state, { enabled, level, focus = null, thresholds }) {
       if (enabled && focus?.country === "USA" && focus.state) {
         const template = layers.find(

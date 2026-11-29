@@ -28,6 +28,11 @@ export function createSourceClient(
     regional.clear();
   }
   worker.onmessage = ({ data }) => {
+    // Download progress for a pending load/prefetch: { loaded, total? } bytes.
+    if (data.type === "progress") {
+      pending.get(data.id)?.onProgress?.(data.progress);
+      return;
+    }
     if (data.stats) stats = data.stats;
     if (data.done !== undefined) regional.delete(data.done);
     const request = pending.get(data.id);
@@ -39,11 +44,11 @@ export function createSourceClient(
   worker.onerror = (event) =>
     fail(new Error(event.message || "Source worker failed"));
   worker.onmessageerror = () => fail(new Error("Source worker message failed"));
-  function load(url, metadataOnly = false) {
+  function load(url, metadataOnly = false, onProgress) {
     if (closed) return Promise.reject(new Error("Source worker closed"));
     const requestId = ++id;
     return new Promise((resolve, reject) => {
-      pending.set(requestId, { resolve, reject });
+      pending.set(requestId, { resolve, reject, onProgress });
       try {
         worker.postMessage({ id: requestId, url, baseUrl, metadataOnly });
       } catch (error) {
@@ -54,7 +59,7 @@ export function createSourceClient(
   }
   return {
     load,
-    prefetch: (url) => load(url, true),
+    prefetch: (url, onProgress) => load(url, true, onProgress),
     fetch: async (url) => {
       const { data } = await load(url);
       return { ok: true, json: async () => data };
