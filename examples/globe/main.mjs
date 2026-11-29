@@ -337,13 +337,13 @@ function advanceCamera() {
   syncState();
 }
 let sceneDirty = true,
-  lastPulseDraw = -Infinity;
+  lastPulseDraw = -Infinity,
+  lastPulseAlpha = 0;
 let loadingParents = [],
   overlays = [];
 function schedule(dirty = true) {
   if (dirty) {
     sceneDirty = true;
-    draw.cancelQuadtree();
   }
   if (raf || disposed) return;
   raf = requestAnimationFrame((time) => {
@@ -393,12 +393,26 @@ function render(refresh, time) {
       });
       loadingParents = regional.loadingParents();
     }
+    const previousUnavailable = unavailableSubdivision;
     unavailableSubdivision = unavailableCue.update(
       focus,
       availability,
       time,
       reducedMotion,
     );
+    const pulseAlpha = loadingParents.length
+      ? subdivisionPulseAlpha(time, reducedMotion)
+      : 0;
+    // The loading cue is a step function, not a continuous animation.
+    // Poll its phase without repainting an identical base every 50 ms.
+    if (
+      !refresh &&
+      pulseAlpha === lastPulseAlpha &&
+      previousUnavailable?.country === unavailableSubdivision?.country &&
+      previousUnavailable?.alpha === unavailableSubdivision?.alpha
+    )
+      return;
+    lastPulseAlpha = pulseAlpha;
     const drawn = draw(
       {
         ...viewState,
@@ -407,7 +421,7 @@ function render(refresh, time) {
           : undefined,
         unavailableSubdivision,
         loadingParents,
-        loadingPulseAlpha: subdivisionPulseAlpha(time, reducedMotion),
+        loadingPulseAlpha: pulseAlpha,
         // Cheap path (no glow) while the camera is moving or being driven.
         interacting: state.interacting || moving,
         showQuadtree: $("show-quadtree").checked,
@@ -562,6 +576,7 @@ function error(e) {
   schedule();
 }
 async function init() {
+  draw.cancelQuadtree();
   const id = ++epoch;
   ready = false;
   regional.reset();

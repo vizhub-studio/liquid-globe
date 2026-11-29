@@ -15,8 +15,11 @@ function createMockCtx() {
     counts,
     globalCompositeOperation: "source-over",
     strokes: [],
+    paths: [],
     setTransform() {},
-    clearRect() {},
+    clearRect() {
+      this.paths.length = 0;
+    },
     save() {
       stack.push(this.globalCompositeOperation);
     },
@@ -32,9 +35,10 @@ function createMockCtx() {
     fill() {
       counts.fill += 1;
     },
-    stroke() {
+    stroke(path) {
       counts.stroke += 1;
       this.strokes.push(this.globalCompositeOperation);
+      if (path) this.paths.push(path);
     },
     createRadialGradient() {
       counts.createRadialGradient += 1;
@@ -42,6 +46,10 @@ function createMockCtx() {
     },
   };
   return ctx;
+}
+
+function createMockPath() {
+  return { moveTo() {}, lineTo() {}, closePath() {}, arc() {} };
 }
 
 function makeState(overrides = {}) {
@@ -125,7 +133,9 @@ describe("createGlobeRenderer", () => {
     globalThis.cancelAnimationFrame = (id) => frames.delete(id);
     try {
       const ctx = createMockCtx();
-      const render = createGlobeRenderer(d3, ctx);
+      const render = createGlobeRenderer(d3, ctx, {
+        createPath: createMockPath,
+      });
       const cells = [{ face: "+X", level: 1, i: 0, j: 0 }];
       for (const [mode, expected] of [
         [undefined, "source-over"],
@@ -139,7 +149,7 @@ describe("createGlobeRenderer", () => {
           makeState({ showQuadtree: true, quadtreeBlendMode: mode }),
           makePolygonFeatures(1),
           undefined,
-          cells,
+          cells.slice(),
         );
         assert.ok(ctx.strokes.every((stroke) => stroke === "source-over"));
         const baseCount = ctx.strokes.length;
@@ -155,6 +165,117 @@ describe("createGlobeRenderer", () => {
         );
         assert.equal(ctx.globalCompositeOperation, "source-over");
       }
+    } finally {
+      if (oldRequest === undefined) delete globalThis.requestAnimationFrame;
+      else globalThis.requestAnimationFrame = oldRequest;
+      if (oldCancel === undefined) delete globalThis.cancelAnimationFrame;
+      else globalThis.cancelAnimationFrame = oldCancel;
+    }
+  });
+
+  it("retains incremental and completed paths across loading pulses and regional arrivals", () => {
+    const oldRequest = globalThis.requestAnimationFrame;
+    const oldCancel = globalThis.cancelAnimationFrame;
+    const frames = new Map();
+    let nextId = 0;
+    globalThis.requestAnimationFrame = (fn) => {
+      frames.set(++nextId, fn);
+      return nextId;
+    };
+    globalThis.cancelAnimationFrame = (id) => frames.delete(id);
+    function tick() {
+      const [id, fn] = frames.entries().next().value;
+      frames.delete(id);
+      fn();
+    }
+    try {
+      const ctx = createMockCtx();
+      const render = createGlobeRenderer(d3, ctx, {
+        createPath: createMockPath,
+      });
+      const cells = Array.from({ length: 1024 }, (_, i) => ({
+        face: "+X",
+        level: 5,
+        i: i % 32,
+        j: Math.floor(i / 32),
+      }));
+      const geojson = makePolygonFeatures(1);
+      const draw = (overrides = {}, overlays = []) =>
+        render(
+          makeState({
+            showQuadtree: true,
+            loadingParents: [{ country: "USA" }],
+            loadingPulseAlpha: 0.03,
+            ...overrides,
+          }),
+          geojson,
+          undefined,
+          cells,
+          overlays,
+        );
+      draw();
+      assert.equal(frames.size, 1);
+      for (let i = 0; !ctx.paths.length && frames.size && i < 100; i++)
+        tick();
+      assert.ok(ctx.paths.length);
+      assert.equal(frames.size, 1, "the world tree must still have work");
+      const firstPath = ctx.paths[0];
+      const before = render.quadtreeStats();
+      const pending = [...frames.keys()];
+      draw({ loadingPulseAlpha: -0.03 });
+      assert.deepEqual([...frames.keys()], pending);
+      assert.equal(ctx.paths[0], firstPath);
+      assert.deepEqual(render.quadtreeStats(), before);
+
+      const regional = {
+        geometry: { type: "MultiLineString", coordinates: [] },
+        color: "white",
+        width: 1,
+        quadtree: [{ face: "+X", level: 1, i: 1, j: 1 }],
+        quadtreeLevel: 1,
+        quadtreeColor: "cyan",
+      };
+      draw({}, [regional]);
+      assert.equal(ctx.paths[0], firstPath);
+      assert.equal(render.quadtreeStats().rendered, before.rendered);
+      assert.equal(render.quadtreeStats().total, cells.length + 1);
+      // Repeated base clears must neither starve the scheduler nor discard
+      // any published path. Each pulse uses fresh state/overlay descriptors.
+      for (let i = 0; frames.size && i < 1000; i++) {
+        tick();
+        const progress = render.quadtreeStats();
+        draw({ loadingPulseAlpha: i % 2 ? 0.03 : -0.03 }, [{ ...regional }]);
+        assert.equal(ctx.paths[0], firstPath);
+        assert.deepEqual(render.quadtreeStats(), progress);
+      }
+      assert.equal(frames.size, 0);
+      const complete = render.quadtreeStats();
+      assert.equal(complete.indexed, cells.length + 1);
+      assert.equal(complete.rendered, cells.length + 1);
+      assert.notEqual(complete.completionMs, null);
+      const paths = ctx.paths.slice();
+      draw({}, [{ ...regional }]);
+      assert.deepEqual(ctx.paths, paths);
+      assert.equal(frames.size, 0);
+
+      draw(); // removing a region must not restart the world
+      assert.equal(render.quadtreeStats().rendered, cells.length);
+      assert.equal(frames.size, 0);
+      assert.ok(ctx.paths.length < paths.length);
+      assert.equal(ctx.paths[0], firstPath);
+
+      draw({ rotation: [15, 0, 0] });
+      assert.equal(ctx.paths.length, 0);
+      assert.equal(render.quadtreeStats().rendered, 0);
+      assert.equal(frames.size, 1);
+      draw({ showQuadtree: false });
+      assert.equal(render.quadtreeStats(), null);
+      assert.equal(frames.size, 0);
+      draw();
+      assert.equal(frames.size, 1);
+      render.cancelQuadtree();
+      assert.equal(frames.size, 0);
+      assert.equal(render.quadtreeStats(), null);
     } finally {
       if (oldRequest === undefined) delete globalThis.requestAnimationFrame;
       else globalThis.requestAnimationFrame = oldRequest;
