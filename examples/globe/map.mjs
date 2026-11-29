@@ -52,7 +52,12 @@ function meshGeometry(geojson) {
 export function createGlobeRenderer(
   d3,
   ctx,
-  { cull = false, clip = false, onQuadtreeStats } = {},
+  {
+    cull = false,
+    clip = false,
+    onQuadtreeStats,
+    createPath = () => new Path2D(),
+  } = {},
 ) {
   const kit = createProjectionKit(d3),
     views = new Map(),
@@ -75,7 +80,6 @@ export function createGlobeRenderer(
   let { projection, path, finePrecision } = viewFor();
   const sphere = { type: "Sphere" };
   const capCache = cull || clip ? new WeakMap() : null;
-  let quadtreeStats;
   const cellIndexes = new WeakMap();
   function indexFor(cells) {
     let index = cellIndexes.get(cells);
@@ -86,6 +90,40 @@ export function createGlobeRenderer(
     return index;
   }
   const quadtreeBatches = createFrameBatches();
+  let overlayView = null;
+  function cancelQuadtree() {
+    quadtreeBatches.cancel();
+    overlayView = null;
+  }
+  function quadtreeStats() {
+    if (!overlayView) return null;
+    const { trees, completionMs } = overlayView;
+    const metrics = {
+      total: 0,
+      indexed: 0,
+      occupied: 0,
+      visited: 0,
+      pruned: 0,
+      rendered: 0,
+      edgesRejected: 0,
+      geometryMs: 0,
+      completionMs,
+    };
+    for (const tree of trees) {
+      metrics.total += tree.cells.length;
+      metrics.indexed += tree.index.cursor;
+      metrics.occupied += tree.index.occupied;
+      for (const key of [
+        "visited",
+        "pruned",
+        "rendered",
+        "edgesRejected",
+        "geometryMs",
+      ])
+        metrics[key] += tree.metrics[key];
+    }
+    return metrics;
+  }
   const clipper = clip ? createViewClipper() : null;
   const meshCache = new WeakMap();
   const vertexCounts = new WeakMap();
@@ -105,9 +143,6 @@ export function createGlobeRenderer(
     if (stroke) ctx.stroke();
   }
   function render(state, geojson, source, quadtree = [], overlays = []) {
-    // Every base redraw invalidates the previous canvas and projection.
-    quadtreeBatches.cancel();
-    quadtreeStats = null;
     const {
       width,
       height,
@@ -123,11 +158,11 @@ export function createGlobeRenderer(
     state = { ...state, viewCone: cone };
     const lineCone = renderLineCone(state, cone);
     const lineStats = {};
-    function visibleLines(geometry, category) {
+    function visibleLines(geometry, category, totalsByCategory = lineStats) {
       if ((!cull && !clip) || lineCone.full) return geometry;
       const started = performance.now();
       const { geometry: visible, stats } = lineClipper(geometry, lineCone);
-      const totals = (lineStats[category] ??= {
+      const totals = (totalsByCategory[category] ??= {
         sourceVertices: 0,
         submittedVertices: 0,
         sourceSegments: 0,
@@ -297,7 +332,36 @@ export function createGlobeRenderer(
       const blendMode = ["overlay", "lighten"].includes(state.quadtreeBlendMode)
         ? state.quadtreeBlendMode
         : "source-over";
-      const trees = [
+      // Only camera/projection/backing-store changes invalidate projected
+      // paths. Loading pulses and new regional frames repaint the base, not
+      // the retained quadtree traversal. Compare values, not state identity.
+      const viewKey = JSON.stringify([
+        normalizeProjectionId(state.projection),
+        width,
+        height,
+        dpr,
+        rotation,
+        scale,
+        translation,
+        cone.vx,
+        cone.vy,
+        cone.vz,
+        cone.viewRadius,
+        Boolean(cone.full),
+        blendMode,
+      ]);
+      if (overlayView?.key !== viewKey) {
+        cancelQuadtree();
+        overlayView = {
+          key: viewKey,
+          trees: [],
+          batches: [],
+          started: performance.now(),
+          completionMs: null,
+        };
+      }
+      const view = overlayView;
+      const requested = [
         {
           cells: quadtree,
           level: state.quadtreeLevel ?? Infinity,
@@ -308,51 +372,96 @@ export function createGlobeRenderer(
           level: overlay.quadtreeLevel,
           color: overlay.quadtreeColor,
         })),
-      ]
-        .filter((tree) => tree.cells?.length)
-        .map((tree) => ({
+      ].filter((tree) => tree.cells?.length);
+      const unused = new Set(view.trees);
+      const trees = requested.map((tree) => {
+        const retained = [...unused].find(
+          (old) =>
+            old.cells === tree.cells &&
+            old.level === tree.level &&
+            old.color === tree.color,
+        );
+        if (retained) {
+          unused.delete(retained);
+          return retained;
+        }
+        return {
           ...tree,
           index: indexFor(tree.cells),
-        }));
-      if (trees.length) {
-        const started = performance.now();
+          metrics: {
+            visited: 0,
+            pruned: 0,
+            rendered: 0,
+            edgesRejected: 0,
+            geometryMs: 0,
+          },
+          lineStats: {},
+          traversal: null,
+          done: false,
+        };
+      });
+      const changed =
+        trees.length !== view.trees.length ||
+        trees.some((tree, i) => tree !== view.trees[i]);
+      if (changed) {
+        // Reschedule the queue, not its retained cursors or projected paths.
+        quadtreeBatches.cancel();
+        view.trees = trees;
+        view.batches = view.batches.filter(({ tree }) => !unused.has(tree));
+        view.completionMs = null;
+      }
+      function paint({ tree, batch }) {
+        ctx.save();
+        try {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.globalCompositeOperation = blendMode;
+          ctx.globalAlpha = tree.color === "yellow" ? 0.2 : 0.65;
+          ctx.strokeStyle = tree.color;
+          ctx.lineWidth = 0.5;
+          ctx.stroke(batch);
+        } finally {
+          ctx.restore();
+        }
+      }
+      // Reapply in publication order with the original canvas blend mode,
+      // rather than blending a flattened transparent raster over the base.
+      for (const batch of view.batches) paint(batch);
+      // Preserve clipping diagnostics across base redraws. Async slices update
+      // their own tree counters; the next base frame reads the current sums.
+      for (const tree of trees) {
+        const totals = tree.lineStats.quadtree;
+        if (!totals) continue;
+        const combined = (lineStats.quadtree ??= {});
+        for (const [key, value] of Object.entries(totals))
+          combined[key] = (combined[key] ?? 0) + value;
+      }
+      if (changed && trees.length) {
         let current = 0,
-          traversal,
-          drawing = false;
-        const metrics = (quadtreeStats = {
-          total: trees.reduce((n, t) => n + t.cells.length, 0),
-          indexed: trees.reduce((n, t) => n + t.index.cursor, 0),
-          occupied: trees.reduce((n, t) => n + t.index.occupied, 0),
-          visited: 0,
-          pruned: 0,
-          rendered: 0,
-          edgesRejected: 0,
-          geometryMs: 0,
-          completionMs: null,
-        });
+          batch = null,
+          batchPath = null;
         function flush() {
-          if (!drawing) return;
-          try {
-            ctx.stroke();
-          } finally {
-            drawing = false;
-            ctx.restore();
-          }
+          if (!batch) return;
+          const entry = { tree: trees[current], batch };
+          view.batches.push(entry);
+          paint(entry);
+          batch = batchPath = null;
         }
         function hasWork() {
           while (current < trees.length) {
             const tree = trees[current];
-            if (tree.index.cursor < tree.cells.length) return true;
-            traversal ??= createCellTraversal(
-              tree.index,
-              cone,
-              tree.level,
-              metrics,
-            );
-            if (traversal.hasWork()) return true;
+            if (!tree.done) {
+              if (tree.index.cursor < tree.cells.length) return true;
+              tree.traversal ??= createCellTraversal(
+                tree.index,
+                cone,
+                tree.level,
+                tree.metrics,
+              );
+              if (tree.traversal.hasWork()) return true;
+              tree.done = true;
+            }
             flush();
             current++;
-            traversal = undefined;
           }
           return false;
         }
@@ -360,31 +469,22 @@ export function createGlobeRenderer(
           hasWork,
           () => {
             const tree = trees[current];
-            const index = tree.index;
-            if (index.cursor < tree.cells.length) {
-              const occupied = index.occupied;
-              index.step();
-              metrics.indexed++;
-              metrics.occupied += index.occupied - occupied;
+            if (tree.index.cursor < tree.cells.length) {
+              tree.index.step();
               return;
             }
-            traversal.step((cell) => {
+            tree.traversal.step((cell) => {
               const before = performance.now();
               const edges = cellBoundary(cell, cone.full ? null : cone);
-              const boundary = edges && visibleLines(edges, "quadtree");
-              metrics.geometryMs += performance.now() - before;
+              const boundary =
+                edges && visibleLines(edges, "quadtree", tree.lineStats);
+              tree.metrics.geometryMs += performance.now() - before;
               if (!boundary) return false;
-              if (!drawing) {
-                ctx.save();
-                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-                ctx.globalCompositeOperation = blendMode;
-                ctx.globalAlpha = tree.color === "yellow" ? 0.2 : 0.65;
-                ctx.strokeStyle = tree.color;
-                ctx.lineWidth = 0.5;
-                ctx.beginPath();
-                drawing = true;
+              if (!batch) {
+                batch = createPath();
+                batchPath = d3.geoPath(projection, batch);
               }
-              path(boundary);
+              batchPath(boundary);
               return true;
             });
           },
@@ -392,18 +492,21 @@ export function createGlobeRenderer(
             begin() {},
             end: flush,
             complete() {
-              metrics.completionMs = performance.now() - started;
-              onQuadtreeStats?.(metrics);
+              view.completionMs = performance.now() - view.started;
+              onQuadtreeStats?.(quadtreeStats());
             },
           },
         );
       }
+      if (!trees.length) cancelQuadtree();
+    } else {
+      cancelQuadtree();
     }
     ctx.restore();
     // `visible` is exactly what was handed to d3 for the land layer.
     return { visible: target, stats, lineStats };
   }
-  render.cancelQuadtree = quadtreeBatches.cancel;
-  render.quadtreeStats = () => quadtreeStats;
+  render.cancelQuadtree = cancelQuadtree;
+  render.quadtreeStats = quadtreeStats;
   return render;
 }
