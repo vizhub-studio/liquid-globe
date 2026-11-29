@@ -517,7 +517,6 @@ export function mountGlobe(root) {
   function schedule(dirty = true) {
     if (dirty) {
       sceneDirty = true;
-      draw.cancelQuadtree();
     }
     if (raf || disposed) return;
     raf = requestAnimationFrame((time) => {
@@ -824,6 +823,7 @@ export function mountGlobe(root) {
     schedule();
   }
   async function init() {
+    draw.cancelQuadtree();
     const id = ++epoch;
     ready = false;
     regional.reset();
