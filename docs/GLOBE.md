@@ -287,10 +287,23 @@ repair promotes arcs.
 The shared globe renderer builds an identity-cached sparse cube-face hierarchy
 incrementally when the overlay is enabled. Both index construction and
 traversal use the existing cooperative frame scheduler (500 items or a soft
-4 ms budget per slice). Camera changes cancel stale drawing; a partially
-built index can resume on the same immutable cell array. Only occupied cells
-are drawn; synthetic ancestors are traversal-only, and duplicate addresses
-from separate geometry groups are coalesced.
+4 ms budget per slice). Camera, projection, backing-store and overlay-style
+changes cancel stale drawing; a partially built index can resume on the same
+immutable cell array. Only occupied cells are drawn; synthetic ancestors are
+traversal-only, and duplicate addresses from separate geometry groups are
+coalesced.
+
+For a settled view, projected Path2D batches and traversal cursors are retained
+by immutable cell-array identity, LOD and color. Base redraws (including
+subdivision loading cues) replay published paths in publication order using the
+selected canvas blend mode, without restarting traversal. New regional trees
+join the work queue; removed or changed trees discard only their own batches.
+Retained projected paths are scoped to the active view and released on
+interaction, source replacement, overlay disable or disposal. Both globe
+runtimes also skip redundant repaints within an unchanged loading-pulse phase.
+The retained paths trade view-local memory and replay stroke cost for avoiding
+repeated geometry generation and projection; measure actual performance on
+dense views and mobile devices.
 
 Conservative spherical caps enclose complete radial cube-face squares, so a
 disjoint cap rejects an entire subtree. The overlay uses the same
