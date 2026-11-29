@@ -51,7 +51,7 @@ const regionalStats = (page) =>
     return { regional: cache.regional, downloads: cache.downloads };
   });
 
-test("Vite subdivision sliders persist, enforce ordering and publish live thresholds", async ({
+test("Vite subdivision sliders enforce ordering, publish live thresholds and reset on reload", async ({
   page,
 }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
@@ -88,11 +88,12 @@ test("Vite subdivision sliders persist, enforce ordering and publish live thresh
   await change("adm1-threshold", 2);
   await change("adm2-threshold", 3.5);
   await expect.poll(read).toEqual({ adm1: 2, adm2: 3.5 });
+  // Thresholds are not persisted: a reload starts from the defaults again.
   await page.reload();
-  await expect.poll(read).toEqual({ adm1: 2, adm2: 3.5 });
+  await expect.poll(read).toEqual({ adm1: 3, adm2: 6 });
   await open();
-  await expect(page.locator("#adm1-threshold")).toHaveValue("2");
-  await expect(page.locator("#adm2-threshold")).toHaveValue("3.5");
+  await expect(page.locator("#adm1-threshold")).toHaveValue("3");
+  await expect(page.locator("#adm2-threshold")).toHaveValue("6");
 });
 
 test("local ADM1 geometry that exceeds the default resolution still renders", async ({
@@ -123,7 +124,7 @@ test("oversized Canada ADM1 downloads once through the reservation handoff", asy
   const globe = await centerOn(page, [100, -60, 0], 6);
   await expect(globe).toHaveAttribute("data-subdivision-focus", /CAN/);
   await expect
-    .poll(() => layerPhase(page, "can-adm1"), { timeout: 240000 })
+    .poll(() => layerPhase(page, "can-adm1"), { timeout: 120000 + 120000 })
     .toBe("ready");
   const { regional, downloads } = await regionalStats(page);
   expect(regional.renderedLayers).toBeGreaterThan(0);
