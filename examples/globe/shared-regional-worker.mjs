@@ -5,6 +5,18 @@ import { createRegionalFrameCache, MiB } from "./geometry-cache.mjs";
 import { packLines, lineTransfers, packCells } from "./regional-wire.mjs";
 import { receiveSource } from "./source-client.mjs";
 
+// Real administrative datasets contain vertices closer than the default
+// level-19 cell width. Each collision pushes a vertex to a deeper level; once
+// the requested maxLevel is exhausted the priority builder fails explicitly.
+// Let the library reuse the built topology and grow the resolution instead of
+// dropping the whole region.
+export function buildRegionalQuadstream(features, options = {}) {
+  return buildSphericalQuadstream(
+    { type: "FeatureCollection", features },
+    { ...options, escalateCapacity: true },
+  );
+}
+
 export function installSharedRegionalWorker(topojson) {
   const registry = new Map();
   const budget = 256 * MiB;
@@ -97,16 +109,12 @@ export function installSharedRegionalWorker(topojson) {
               geometry: { type: "LineString", coordinates },
             });
         }
-        const engine = await buildSphericalQuadstream(
-          { type: "FeatureCollection", features },
-          {
-            maxLevel: 20,
-            signal,
-            yieldTurn,
-            onSlice,
-            onProgress,
-          },
-        );
+        const engine = await buildRegionalQuadstream(features, {
+          signal,
+          yieldTurn,
+          onSlice,
+          onProgress,
+        });
         signal.throwIfAborted();
         // Approximate hierarchy weight plus a conservative reservation for its
         // bounded reconstructed frame cache; not a measured heap cap.

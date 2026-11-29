@@ -76,7 +76,10 @@ export {
   buildSphericalQuadstream,
   importSphericalTopoJSON,
 } from "./spherical-dataset.js";
-export type { SphericalQueryOptions } from "./spherical-dataset.js";
+export type {
+  SphericalBuildOptions,
+  SphericalQueryOptions,
+} from "./spherical-dataset.js";
 
 export {
   computeFeatureCap,

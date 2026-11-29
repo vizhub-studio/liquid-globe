@@ -126,6 +126,17 @@ attribution; inspect the catalog license and source fields before distribution.
   no unexpected boundary fallback, missing visible layers, or distracting overlap.
 - Confirm existing US rendering is unchanged.
 
+Administrative datasets often mix duplicated survey points with dense
+coastlines, placing distinct vertices closer than the default level-19 cell
+width. The regional worker grows the spherical quadtree resolution past the
+default on an explicit capacity failure, up to the supported limit, instead of
+dropping the whole country. This affects roughly 40% of the geoBoundaries gbOpen
+ADM1 catalog locally; all 186 generated layers build and query successfully.
+Oversized sources that cannot fit the source-cache budget use a transient
+reservation for a single-download handoff. See
+[REGIONAL-SUBDIVISION-LOADING.md](./REGIONAL-SUBDIVISION-LOADING.md) for the full
+write-up.
+
 Global data generation, distribution via npm/CDN, per-country attribution
 display, memory-byte budgets and validated global coverage remain follow-ups.
 

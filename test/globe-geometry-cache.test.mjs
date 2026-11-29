@@ -5,6 +5,7 @@ import {
   createWeightedCache,
   createRegionalFrameCache,
 } from "../examples/globe/geometry-cache.mjs";
+import { createSourceReservations } from "../examples/globe/source-reservations.mjs";
 
 test("canonical URLs coalesce in-flight and completed geometry requests", async () => {
   let calls = 0;
@@ -66,4 +67,35 @@ test("worker LOD cache keeps eight most recent successful frames", () => {
     cache.set(level, { geometry: { coordinates: [] }, level });
   assert.equal(cache.get(0), undefined);
   assert.equal(cache.get(8).level, 8);
+});
+
+test("oversized source reservations are taken exactly once", () => {
+  const reservations = createSourceReservations(100);
+  reservations.reserve("can", { bytes: 80 });
+  assert.equal(reservations.has("can"), true);
+  assert.deepEqual(reservations.take("can"), { bytes: 80 });
+  assert.equal(reservations.has("can"), false);
+  assert.equal(reservations.take("can"), undefined);
+  assert.deepEqual(reservations.stats(), {
+    entries: 0,
+    bytes: 0,
+    evictions: 0,
+  });
+});
+
+test("reservations reject sources that cannot fit and evict the oldest", () => {
+  const reservations = createSourceReservations(100);
+  reservations.reserve("huge", { bytes: 101 });
+  assert.equal(reservations.has("huge"), false);
+  reservations.reserve("a", { bytes: 60 });
+  reservations.reserve("b", { bytes: 60 });
+  assert.equal(reservations.has("a"), false);
+  assert.equal(reservations.stats().evictions, 1);
+  assert.deepEqual(reservations.take("b"), { bytes: 60 });
+});
+
+test("geometry cache reports retainability for transient reservations", () => {
+  const cache = createGeometryCache({ maxBytes: 1000 });
+  assert.equal(cache.canRetain(200), true);
+  assert.equal(cache.canRetain(300), false);
 });

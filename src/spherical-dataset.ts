@@ -32,6 +32,7 @@ import type {
   Position,
   QueryResult,
   Topology,
+  Vertex,
 } from "./types.js";
 import type { BlgTree } from "./blg.js";
 
@@ -210,6 +211,12 @@ function activationLevel(level: number, random: number): number {
 /** Optional preprocessing policy for explicitly retained polygon exteriors. */
 export interface SphericalBuildOptions {
   maxLevel?: number;
+  /**
+   * Reuse the built topology and grow maxLevel on an explicit quadtree capacity
+   * failure, up to the supported maximum. Defaults to false so callers still
+   * observe the explicit failure.
+   */
+  escalateCapacity?: boolean;
   /** Feature ID to source polygon index; only the selected exterior is visible at level zero. */
   alwaysVisiblePolygons?: ReadonlyMap<string, number>;
 }
@@ -224,9 +231,34 @@ interface PreparedSpherical {
     retainedVertices: number;
   };
 }
+function* buildSphericalPrioritiesWithEscalation(
+  vertices: readonly Vertex[],
+  maxLevel: number,
+  escalateCapacity: boolean,
+): Work<SphericalPriorities> {
+  for (let level = maxLevel; ; level++) {
+    try {
+      return yield* buildSphericalPrioritiesSteps(vertices, level);
+    } catch (error) {
+      const message = String((error as Error)?.message ?? error);
+      if (
+        !escalateCapacity ||
+        !message.includes("capacity exceeded") ||
+        level >= 26
+      )
+        throw error;
+      yield {
+        stage: "Increase regional resolution",
+        completed: level - maxLevel + 1,
+        total: 26 - maxLevel,
+      };
+    }
+  }
+}
 function* prepareSpherical(
   input: FeatureCollection,
   maxLevel: number,
+  escalateCapacity = false,
 ): Work<PreparedSpherical> {
   yield { stage: "Normalize geometry" };
   const source = sourceGeometry(input);
@@ -251,9 +283,10 @@ function* prepareSpherical(
   });
   yield { stage: "Preserve spherical validity" };
   preserveSphericalValidity(topology, source, signatures);
-  const priorities = yield* buildSphericalPrioritiesSteps(
+  const priorities = yield* buildSphericalPrioritiesWithEscalation(
     topology.vertices,
     maxLevel,
+    escalateCapacity,
   );
   const prepared = yield* buildTopologySafeArcTreeSteps(
     topology,
@@ -288,10 +321,15 @@ export class SphericalQuadstreamDataset {
   private readonly signatures: SphericalPolygonSignature[][];
   private constructor(
     input: FeatureCollection,
-    { maxLevel = 20, alwaysVisiblePolygons }: SphericalBuildOptions = {},
+    {
+      maxLevel = 20,
+      escalateCapacity = false,
+      alwaysVisiblePolygons,
+    }: SphericalBuildOptions = {},
     prepared?: PreparedSpherical,
   ) {
-    const state = prepared ?? runSync(prepareSpherical(input, maxLevel));
+    const state =
+      prepared ?? runSync(prepareSpherical(input, maxLevel, escalateCapacity));
     this.source = state.source;
     this.signatures = state.signatures;
     this.topology = state.topology;
@@ -414,7 +452,7 @@ export class SphericalQuadstreamDataset {
     options: SphericalBuildOptions & CooperativeOptions = {},
   ): Promise<SphericalQuadstreamDataset> {
     const prepared = await runCooperative(
-      prepareSpherical(input, options.maxLevel ?? 20),
+      prepareSpherical(input, options.maxLevel ?? 20, options.escalateCapacity),
       options,
     );
     options.signal?.throwIfAborted();
