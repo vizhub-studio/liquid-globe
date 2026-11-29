@@ -9,12 +9,12 @@ import {
   validGreatCirclePath,
   sphericalPolygonSignature,
   validSphericalPolygon,
-  buildSphericalQuadstream,
+  buildSphericalLiquidGlobe,
   importSphericalTopoJSON,
-  buildQuadstream,
+  buildLiquidGlobe,
   importTopoJSON,
   exportPartitions,
-  QuadstreamSession,
+  LiquidGlobeSession,
   selectBlgPositions,
   assertBlgInvariants,
 } from "../dist/index.js";
@@ -356,7 +356,7 @@ test("spherical full detail preserves source ring direction, ID and metadata", a
     feature(polygon(pole), "north", null),
   );
   const snapshot = structuredClone(input);
-  const d = await buildSphericalQuadstream(input);
+  const d = await buildSphericalLiquidGlobe(input);
   assert.equal(d.coordinateMode, "spherical-d3");
   const q = await d.query();
   assert.equal(q.usedFallback, false);
@@ -371,7 +371,7 @@ test("spherical full detail preserves source ring direction, ID and metadata", a
   assert.deepEqual(input, snapshot);
 });
 test("seam aliases intern one shared vertex and reverse-directed shared arcs", async () => {
-  const d = await buildSphericalQuadstream(
+  const d = await buildSphericalLiquidGlobe(
     fc(
       feature(line([170, 0], [180, 0], [-170, 0]), "east"),
       feature(line([-170, 0], [-180, 0], [170, 0]), "west"),
@@ -408,7 +408,7 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
     [0, 0],
     [-10, 0],
   ];
-  const d = await buildSphericalQuadstream(
+  const d = await buildSphericalLiquidGlobe(
     fc(feature(polygon(east), "east"), feature(polygon(west), "west")),
   );
   const trees = d.arcTrees;
@@ -440,7 +440,7 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
   }
 });
 test("preprocessing retains vertices needed for valid coarse spherical geometry", async () => {
-  const d = await buildSphericalQuadstream(
+  const d = await buildSphericalLiquidGlobe(
     fc(
       feature(line([0, 0], [90, 0], [180, 0]), "long"),
       feature(line([90, -10], [90, 10]), "critical"),
@@ -461,7 +461,7 @@ test("preprocessing retains vertices needed for valid coarse spherical geometry"
   assert.equal((await d.query()).usedFallback, false);
 });
 test("multipolygon and multiline retain structure at every level", async () => {
-  const d = await buildSphericalQuadstream(
+  const d = await buildSphericalLiquidGlobe(
     fc(
       feature(
         { type: "MultiPolygon", coordinates: [[shell, hole], [dateline]] },
@@ -497,7 +497,7 @@ test("multipolygon and multiline retain structure at every level", async () => {
   }
 });
 test("unsupported bounds and disabled validation fail closed", async () => {
-  const d = await buildSphericalQuadstream(fc(feature(polygon(shell))));
+  const d = await buildSphericalLiquidGlobe(fc(feature(polygon(shell))));
   for (const opts of [
     { bounds: [0, 0, 1, 1] },
     { validate: false },
@@ -507,7 +507,7 @@ test("unsupported bounds and disabled validation fail closed", async () => {
     await assert.rejects(async () => await d.query(opts));
   await assert.rejects(
     async () =>
-      await buildSphericalQuadstream(fc(feature(line([0, 0], [180, 0])))),
+      await buildSphericalLiquidGlobe(fc(feature(line([0, 0], [180, 0])))),
   );
 });
 test("named transformed TopoJSON object, signed arcs, metadata and seam canonicalization", async () => {
@@ -548,22 +548,22 @@ test("named transformed TopoJSON object, signed arcs, metadata and seam canonica
   ]);
   assert.equal(input.features[0].id, 5);
   assert.deepEqual(input.features[0].properties, { x: 1 });
-  assert.equal((await buildSphericalQuadstream(input)).topology.arcs.length, 1);
+  assert.equal((await buildSphericalLiquidGlobe(input)).topology.arcs.length, 1);
   assert.throws(() => importSphericalTopoJSON(topo, "missing"), /unknown/i);
   assert.throws(() => importSphericalTopoJSON(topo, "ignored"), /unsupported/i);
 });
 test("planar defaults, unrestricted coordinates and v1 partition roundtrip unchanged", async () => {
   const input = fc(feature(line([1000, 1000], [1100, 1050], [1200, 1000])));
-  const d = await buildQuadstream(input);
+  const d = await buildLiquidGlobe(input);
   const { manifest, partitions } = exportPartitions(d);
   assert.equal(manifest.version, 1);
-  const session = new QuadstreamSession(manifest);
+  const session = new LiquidGlobeSession(manifest);
   for (const [key, bytes] of partitions) session.load(key, bytes);
   assert.deepEqual(
     (await session.query({ level: manifest.maxLevel - 1 })).geojson,
     (await d.query()).geojson,
   );
-  await assert.rejects(async () => await buildSphericalQuadstream(input));
+  await assert.rejects(async () => await buildSphericalLiquidGlobe(input));
   const t = {
     type: "Topology",
     arcs: [

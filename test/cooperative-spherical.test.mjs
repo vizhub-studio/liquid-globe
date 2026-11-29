@@ -1,7 +1,7 @@
-import { buildSphericalQuadstreamSync } from "../dist/spherical-dataset.js";
+import { buildSphericalLiquidGlobeSync } from "../dist/spherical-dataset.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSphericalQuadstream } from "../dist/index.js";
+import { buildSphericalLiquidGlobe } from "../dist/index.js";
 
 const fixture = {
   type: "FeatureCollection",
@@ -26,14 +26,14 @@ const fixture = {
 test("cooperative spherical preparation matches synchronous reference and reports progress", async () => {
   const progress = [];
   let yields = 0;
-  const asyncEngine = await buildSphericalQuadstream(fixture, {
+  const asyncEngine = await buildSphericalLiquidGlobe(fixture, {
     sliceMs: 0,
     yieldTurn: async () => {
       yields++;
     },
     onProgress: (p) => progress.push(p),
   });
-  const syncEngine = buildSphericalQuadstreamSync(fixture);
+  const syncEngine = buildSphericalLiquidGlobeSync(fixture);
   assert.ok(yields > 0);
   assert.ok(progress.some((p) => p.stage === "Spherical priorities"));
   assert.deepEqual(
@@ -49,7 +49,7 @@ test("cooperative spherical preparation stops after a task-level abort", async (
   const controller = new AbortController();
   let yields = 0;
   await assert.rejects(
-    buildSphericalQuadstream(fixture, {
+    buildSphericalLiquidGlobe(fixture, {
       signal: controller.signal,
       sliceMs: 0,
       yieldTurn: () =>
@@ -67,7 +67,7 @@ test("cooperative spherical preparation stops after a task-level abort", async (
 });
 
 test("canonical spherical API returns promises and exposes slice diagnostics", async () => {
-  const build = buildSphericalQuadstream(fixture);
+  const build = buildSphericalLiquidGlobe(fixture);
   assert.ok(build instanceof Promise);
   const engine = await build;
   const slices = [];

@@ -19,7 +19,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
           d = el.dataset;
         return (
           document.querySelector("#status").dataset.phase === "ready" &&
-          d.mode === "quadstream" &&
+          d.mode === "liquid-globe" &&
           Math.abs(Number(d.renderedLevel) - Number(d.targetLevel)) < 0.001 &&
           !!d.rotation &&
           Number(d.scale) > 0 &&
@@ -89,7 +89,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
       data: el.getContext("2d").getImageData(0, 0, el.width, el.height).data,
     }));
     try {
-      await page.locator("#mode").selectOption("quadstream");
+      await page.locator("#mode").selectOption("liquid-globe");
       await ready(page);
       const after = await state(page);
       expect(after.rotation).toEqual(before.rotation);
@@ -885,7 +885,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
           super(url, options);
           if (
             !String(url).endsWith("/worker.mjs") &&
-            options?.name !== "quadstream-geometry"
+            options?.name !== "liquid-globe-geometry"
           )
             return;
           const replayed = new WeakSet();

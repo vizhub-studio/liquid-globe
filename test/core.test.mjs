@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildQuadstream,
+  buildLiquidGlobe,
   buildTopology,
   buildSparseQuadtree,
   buildBlgTree,
@@ -15,7 +15,7 @@ import {
   encodePartition,
   decodePartition,
   checksum,
-  QuadstreamSession,
+  LiquidGlobeSession,
   requiredPartitionKeys,
   intersects,
 } from "../dist/index.js";
@@ -101,7 +101,7 @@ test("topology preserves vertices shared by three shapes", async () => {
 });
 
 test("full detail exactly recovers original cyclic paths", async () => {
-  const dataset = await buildQuadstream(c, { maxLevel: 12 });
+  const dataset = await buildLiquidGlobe(c, { maxLevel: 12 });
   const result = await dataset.query({ level: 11 });
   assert.equal(result.usedFallback, false);
   for (let i = 0; i < 2; i++) {
@@ -113,7 +113,7 @@ test("full detail exactly recovers original cyclic paths", async () => {
 });
 
 test("reconstructed closed rings retain at least three distinct vertices", async () => {
-  const dataset = await buildQuadstream(
+  const dataset = await buildLiquidGlobe(
     collection(rect("triangle", 0, 0, 10, 10), rect("adjacent", 10, 0, 20, 10)),
     { maxLevel: 8 },
   );
@@ -217,7 +217,7 @@ test("all supported geometry forms, holes, and multiline are reconstructed", asy
       },
     },
   );
-  const ds = await buildQuadstream(fc, { maxLevel: 14 });
+  const ds = await buildLiquidGlobe(fc, { maxLevel: 14 });
   const out = await ds.query({ level: 13 });
   assert.deepEqual(
     out.geojson.features.map((f) => f.geometry.type),
@@ -435,7 +435,7 @@ test("packed spatial index equals a brute-force scan for randomized bounding box
 });
 
 test("viewport queries match feature bbox scans", async () => {
-  const ds = await buildQuadstream(c, { maxLevel: 14 });
+  const ds = await buildLiquidGlobe(c, { maxLevel: 14 });
   assert.deepEqual(
     (
       await ds.query({ bounds: [-1, -1, 9, 9], level: 13 })
@@ -478,7 +478,7 @@ test("binary partition roundtrip, checksum, version and length validation", asyn
 });
 
 test("manifest partitions account for every vertex, deterministic bytes, and session convergence", async () => {
-  const ds = await buildQuadstream(c, { maxLevel: 10 });
+  const ds = await buildLiquidGlobe(c, { maxLevel: 10 });
   const a = exportPartitions(ds, { fileDepth: 3 }),
     b = exportPartitions(ds, { fileDepth: 3 });
   assert.deepEqual(a.manifest, b.manifest);
@@ -490,7 +490,7 @@ test("manifest partitions account for every vertex, deterministic bytes, and ses
   assert.equal(allIds.length, new Set(allIds).size);
   assert.equal(allIds.length, ds.topology.vertices.length);
   assert.equal(a.manifest.partitions[0].key, "base");
-  const session = new QuadstreamSession(a.manifest);
+  const session = new LiquidGlobeSession(a.manifest);
   assert.ok(session.missingKeys(9).length);
   assert.equal((await session.query({ level: 9 })).complete, false);
   const entries = [...a.partitions].reverse();
@@ -512,9 +512,9 @@ test("manifest partitions account for every vertex, deterministic bytes, and ses
 });
 
 test("tampering, unknown partitions, duplicate manifest vertex IDs fail before mutation", async () => {
-  const ds = await buildQuadstream(c, { maxLevel: 12 }),
+  const ds = await buildLiquidGlobe(c, { maxLevel: 12 }),
     bundle = exportPartitions(ds);
-  const session = new QuadstreamSession(bundle.manifest);
+  const session = new LiquidGlobeSession(bundle.manifest);
   const [key, bytes] = [...bundle.partitions][0];
   const modified = new Uint8Array(bytes);
   modified[modified.length - 1] ^= 1;
@@ -526,7 +526,7 @@ test("tampering, unknown partitions, duplicate manifest vertex IDs fail before m
     bad.partitions[1]?.vertexIds?.[0] ?? bad.partitions[0].vertexIds[0],
   );
   assert.throws(
-    () => new QuadstreamSession(bad),
+    () => new LiquidGlobeSession(bad),
     /assigned to multiple|accounting mismatch/,
   );
 });
@@ -548,7 +548,7 @@ test("randomized simple polygon runs retain all source vertices at full detail",
       properties: {},
       geometry: { type: "Polygon", coordinates: [[...pts, pts[0]]] },
     });
-    const ds = await buildQuadstream(source, { maxLevel: 20 });
+    const ds = await buildLiquidGlobe(source, { maxLevel: 20 });
     const out = await ds.query({ level: 19 });
     assert.equal(out.usedFallback, false, `seed case ${i}`);
     assert.equal(
@@ -601,7 +601,7 @@ test("shared-arc reconstruction remains identical under mixed simplification lev
       ],
     },
   };
-  const ds = await buildQuadstream(collection(left, right), { maxLevel: 12 });
+  const ds = await buildLiquidGlobe(collection(left, right), { maxLevel: 12 });
   const t = ds.topology;
   const refL = t.features[0].paths[0].arcs;
   const refR = t.features[1].paths[0].arcs;
@@ -644,9 +644,9 @@ test("every query level converges to synchronous dataset after loading all parti
     rect("b", 10, 0, 20, 10),
     rect("c", 20, 0, 30, 10),
   );
-  const ds = await buildQuadstream(source, { maxLevel: 14 });
+  const ds = await buildLiquidGlobe(source, { maxLevel: 14 });
   const { manifest, partitions } = exportPartitions(ds, { fileDepth: 2 });
-  const session = new QuadstreamSession(structuredClone(manifest));
+  const session = new LiquidGlobeSession(structuredClone(manifest));
   for (const [key, bytes] of [...partitions].reverse())
     session.load(key, bytes);
   for (let level = 0; level < manifest.maxLevel; level++) {
@@ -705,7 +705,7 @@ test("geometry rejects holes that cross their enclosing ring and preserves well-
   assert.equal(validPolygon([outer, crossing]), false);
   await assert.rejects(
     async () =>
-      await buildQuadstream(
+      await buildLiquidGlobe(
         collection({
           type: "Feature",
           id: "bad",
@@ -745,7 +745,7 @@ test("fallback is consistent across separate viewports and partial feature selec
     },
     rect("separate", 100, 0, 110, 10),
   );
-  const ds = await buildQuadstream(source, { maxLevel: 12 });
+  const ds = await buildLiquidGlobe(source, { maxLevel: 12 });
   const global = await ds.query({ level: 0 });
   const remoteOnly = await ds.query({ level: 0, bounds: [99, -1, 111, 11] });
   assert.equal(
@@ -765,7 +765,7 @@ test("fallback is consistent across separate viewports and partial feature selec
       .features[0],
   );
   const { manifest, partitions } = exportPartitions(ds, { fileDepth: 3 });
-  const session = new QuadstreamSession(manifest);
+  const session = new LiquidGlobeSession(manifest);
   for (const [key, bytes] of partitions) session.load(key, bytes);
   const streamed = await session.query({ level: 0, bounds: [99, -1, 111, 11] });
   assert.equal(streamed.complete, true);
@@ -794,7 +794,7 @@ test("degenerate zero-length input lines do not silently enter topology", async 
 });
 
 test("lazy loader fetches only needed levels and reuses validated session state", async () => {
-  const { QuadstreamLoader, fetchFromBundle } =
+  const { LiquidGlobeLoader, fetchFromBundle } =
     await import("../dist/index.js");
   const line = Array.from({ length: 80 }, (_, i) => [i, Math.sin(i / 5) * 20]);
   const source = collection({
@@ -803,16 +803,16 @@ test("lazy loader fetches only needed levels and reuses validated session state"
     properties: {},
     geometry: { type: "LineString", coordinates: line },
   });
-  const ds = await buildQuadstream(source, { maxLevel: 16 });
+  const ds = await buildLiquidGlobe(source, { maxLevel: 16 });
   const bundle = exportPartitions(ds, { fileDepth: 1 });
   assert.ok(bundle.partitions.size > 1);
-  const session = new QuadstreamSession(bundle.manifest);
+  const session = new LiquidGlobeSession(bundle.manifest);
   const calls = [];
   const fetcher = async (key, opts) => {
     calls.push(key);
     return fetchFromBundle(bundle)(key, opts);
   };
-  const loader = new QuadstreamLoader(session, fetcher, {
+  const loader = new LiquidGlobeLoader(session, fetcher, {
     concurrency: 2,
     cacheBytes: 10000,
   });
@@ -829,7 +829,7 @@ test("lazy loader fetches only needed levels and reuses validated session state"
 });
 
 test("loader respects concurrency limits and propagates fetch corruption", async () => {
-  const { QuadstreamLoader, fetchFromBundle } =
+  const { LiquidGlobeLoader, fetchFromBundle } =
     await import("../dist/index.js");
   const source = collection({
     type: "Feature",
@@ -844,15 +844,15 @@ test("loader respects concurrency limits and propagates fetch corruption", async
     },
   });
   const bundle = exportPartitions(
-    await buildQuadstream(source, { maxLevel: 18 }),
+    await buildLiquidGlobe(source, { maxLevel: 18 }),
     {
       fileDepth: 1,
     },
   );
   let inFlight = 0,
     highWater = 0;
-  const session = new QuadstreamSession(bundle.manifest);
-  const loader = new QuadstreamLoader(
+  const session = new LiquidGlobeSession(bundle.manifest);
+  const loader = new LiquidGlobeLoader(
     session,
     async (key, opts) => {
       highWater = Math.max(highWater, ++inFlight);
@@ -865,8 +865,8 @@ test("loader respects concurrency limits and propagates fetch corruption", async
   await loader.ensureLevel(17);
   assert.ok(highWater <= 2 && highWater >= 1);
   assert.ok(loader.cacheSizeBytes <= 100);
-  const brokenSession = new QuadstreamSession(bundle.manifest);
-  const brokenLoader = new QuadstreamLoader(
+  const brokenSession = new LiquidGlobeSession(bundle.manifest);
+  const brokenLoader = new LiquidGlobeLoader(
     brokenSession,
     async (key, opts) => {
       const bytes = await fetchFromBundle(bundle)(key, opts);
@@ -878,7 +878,7 @@ test("loader respects concurrency limits and propagates fetch corruption", async
   assert.deepEqual(brokenSession.loadedKeys, []);
   assert.throws(
     () =>
-      new QuadstreamLoader(session, fetchFromBundle(bundle), {
+      new LiquidGlobeLoader(session, fetchFromBundle(bundle), {
         concurrency: 0,
       }),
     /concurrency/,
@@ -886,7 +886,7 @@ test("loader respects concurrency limits and propagates fetch corruption", async
 });
 
 test("latest-view cancellation prevents stale fetch results from being applied", async () => {
-  const { QuadstreamLoader, fetchFromBundle } =
+  const { LiquidGlobeLoader, fetchFromBundle } =
     await import("../dist/index.js");
   const source = collection({
     type: "Feature",
@@ -898,7 +898,7 @@ test("latest-view cancellation prevents stale fetch results from being applied",
     },
   });
   const bundle = exportPartitions(
-    await buildQuadstream(source, { maxLevel: 16 }),
+    await buildLiquidGlobe(source, { maxLevel: 16 }),
     {
       fileDepth: 1,
     },
@@ -910,8 +910,8 @@ test("latest-view cancellation prevents stale fetch results from being applied",
     if (attempts === 1) await new Promise((r) => (resolveFirst = r));
     return fetchFromBundle(bundle)(key, opts);
   };
-  const session = new QuadstreamSession(bundle.manifest),
-    loader = new QuadstreamLoader(session, fetcher, { concurrency: 1 });
+  const session = new LiquidGlobeSession(bundle.manifest),
+    loader = new LiquidGlobeLoader(session, fetcher, { concurrency: 1 });
   const stale = loader.loadLatest({ level: 15 });
   await Promise.resolve();
   const current = loader.loadLatest({ level: 0 });
@@ -924,7 +924,7 @@ test("latest-view cancellation prevents stale fetch results from being applied",
 });
 
 test("aborted loader request rejects even when a custom fetcher ignores AbortSignal", async () => {
-  const { QuadstreamLoader } = await import("../dist/index.js");
+  const { LiquidGlobeLoader } = await import("../dist/index.js");
   const source = collection({
     type: "Feature",
     id: "line",
@@ -939,14 +939,14 @@ test("aborted loader request rejects even when a custom fetcher ignores AbortSig
     },
   });
   const bundle = exportPartitions(
-    await buildQuadstream(source, { maxLevel: 10 }),
+    await buildLiquidGlobe(source, { maxLevel: 10 }),
     {
       fileDepth: 1,
     },
   );
-  const session = new QuadstreamSession(bundle.manifest);
+  const session = new LiquidGlobeSession(bundle.manifest);
   let pending;
-  const loader = new QuadstreamLoader(
+  const loader = new LiquidGlobeLoader(
     session,
     () =>
       new Promise((resolve) => {

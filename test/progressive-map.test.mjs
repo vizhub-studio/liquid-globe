@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildQuadstream,
+  buildLiquidGlobe,
   exportPartitions,
-  QuadstreamSession,
-  QuadstreamLoader,
+  LiquidGlobeSession,
+  LiquidGlobeLoader,
   ProgressiveMap,
   attachMapLibre,
   mapLibreBounds,
@@ -13,14 +13,14 @@ import {
 import { schematic } from "../examples/progressive/fixture.mjs";
 import { WorkerMapClient } from "../examples/progressive/client.mjs";
 const bundle = exportPartitions(
-  await buildQuadstream(schematic, { maxLevel: 16 }),
+  await buildLiquidGlobe(schematic, { maxLevel: 16 }),
   {
     fileDepth: 2,
   },
 );
 const engine = (fetcher = fetchFromBundle(bundle), options = {}) =>
   new ProgressiveMap(
-    new QuadstreamLoader(new QuadstreamSession(bundle.manifest), fetcher, {
+    new LiquidGlobeLoader(new LiquidGlobeSession(bundle.manifest), fetcher, {
       cacheBytes: 128,
     }),
     { retryDelayMs: 1, ...options },

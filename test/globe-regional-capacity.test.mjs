@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSphericalQuadstream } from "../dist/index.js";
-import { buildRegionalQuadstream } from "../examples/globe/shared-regional-worker.mjs";
+import { buildSphericalLiquidGlobe } from "../dist/index.js";
+import { buildRegionalLiquidGlobe } from "../examples/globe/shared-regional-worker.mjs";
 
 const line = (id, lon, lat = 60) => ({
   type: "Feature",
@@ -50,11 +50,11 @@ const spread = {
 
 test("regional worker escalates spherical resolution past the default capacity", async () => {
   await assert.rejects(
-    buildSphericalQuadstream(adjacent, { maxLevel: 20 }),
+    buildSphericalLiquidGlobe(adjacent, { maxLevel: 20 }),
     /capacity exceeded/,
     "the default level must still fail explicitly",
   );
-  const engine = await buildRegionalQuadstream(adjacent.features, {});
+  const engine = await buildRegionalLiquidGlobe(adjacent.features, {});
   assert.ok(
     engine.priorities.maxLevel > 20,
     "engine maxLevel escalated above the default",
@@ -69,13 +69,13 @@ test("regional worker escalates spherical resolution past the default capacity",
 });
 
 test("regional worker keeps the default level when nothing collides", async () => {
-  const engine = await buildRegionalQuadstream(spread.features, {});
+  const engine = await buildRegionalLiquidGlobe(spread.features, {});
   assert.equal(engine.priorities.maxLevel, 20);
 });
 
 test("escalation reuses one topology instead of rebuilding each attempt", async () => {
   const stages = [];
-  const engine = await buildRegionalQuadstream(adjacent.features, {
+  const engine = await buildRegionalLiquidGlobe(adjacent.features, {
     onProgress: (progress) => stages.push(progress.stage),
   });
   assert.ok(engine.priorities.maxLevel > 20);
@@ -93,10 +93,10 @@ test("escalation reuses one topology instead of rebuilding each attempt", async 
 
 test("library escalation option is opt-in and returns a valid dataset", async () => {
   await assert.rejects(
-    buildSphericalQuadstream(adjacent, { maxLevel: 20 }),
+    buildSphericalLiquidGlobe(adjacent, { maxLevel: 20 }),
     /capacity exceeded/,
   );
-  const engine = await buildSphericalQuadstream(adjacent, {
+  const engine = await buildSphericalLiquidGlobe(adjacent, {
     maxLevel: 20,
     escalateCapacity: true,
   });
