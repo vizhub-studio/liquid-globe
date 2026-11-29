@@ -84,6 +84,17 @@ export default function App() {
           <details id="rendering" open>
             <summary>Rendering</summary>
             <label>
+              Projection
+              <select id="projection" defaultValue="orthographic">
+                <option value="orthographic">Globe (orthographic)</option>
+                <option value="equal-earth">Equal Earth</option>
+                <option value="natural-earth">Natural Earth</option>
+                <option value="mercator">Mercator</option>
+                <option value="equirectangular">Equirectangular</option>
+                <option value="stereographic">Stereographic</option>
+              </select>
+            </label>
+            <label>
               Geometry
               <select id="mode" defaultValue="quadstream">
                 <option value="quadstream">Quadstream</option>

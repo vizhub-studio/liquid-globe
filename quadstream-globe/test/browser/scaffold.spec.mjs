@@ -78,6 +78,51 @@ test("rendering defaults and persisted focus opt-out", async ({ page }) => {
   await expect(blendMode).toHaveValue("overlay");
 });
 
+test("projection drop-down renders every projection and persists", async ({
+  page,
+}) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(entry + "?fixture=1");
+  const globe = page.locator("#globe");
+  const select = page.locator("#projection");
+  await expect(page.locator("#status")).toHaveAttribute("data-phase", "ready", {
+    timeout: 60000,
+  });
+  await page.locator("#settings-toggle").click();
+  await expect(select).toHaveValue("orthographic");
+  await expect(globe).toHaveAttribute("data-projection", "orthographic");
+  await expect(globe).toHaveAttribute("data-cone-mode", "analytic");
+  for (const id of [
+    "equal-earth",
+    "natural-earth",
+    "mercator",
+    "equirectangular",
+    "stereographic",
+  ]) {
+    await select.selectOption(id);
+    await expect(globe).toHaveAttribute("data-projection", id);
+    await expect(page.locator("#status")).toHaveAttribute(
+      "data-phase",
+      "ready",
+    );
+    // Wheel zoom must keep working in every projection.
+    const before = Number(await globe.getAttribute("data-scale"));
+    await globe.hover();
+    await page.mouse.wheel(0, -400);
+    await expect
+      .poll(async () => Number(await globe.getAttribute("data-scale")))
+      .toBeGreaterThan(before);
+  }
+  await select.selectOption("mercator");
+  await page.reload();
+  await expect(globe).toHaveAttribute("data-projection", "mercator");
+  await page.goto(entry + "?fixture=1&projection=equal-earth");
+  await expect(globe).toHaveAttribute("data-projection", "equal-earth");
+  expect(errors).toEqual([]);
+});
+
 test("focused navigation admits only the selected US state county mesh", async ({
   page,
 }) => {
