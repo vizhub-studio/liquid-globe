@@ -15,8 +15,8 @@ First planned experimental npm release of the modern Quadstream library.
 - Globe: international ADM1 layers that exceed the source cache budget hand off
   through a transient reservation, and dense datasets escalate spherical
   quadtree resolution instead of failing to load.
+- Globe: Settings → Rendering → Projection selects Equal Earth, Natural
+  Earth, Mercator, Equirectangular or Stereographic as well as the default
+  orthographic globe. View-layer only: no worker rebuild or refetch.
 - MIT license for modern implementation; legacy license terms preserved.
 - ESM package, TypeScript declarations and clean-install tarball validation.
-
-No spherical network streaming, production scalability or physical mobile
-parity is claimed. Publication requires separate sign-off.
