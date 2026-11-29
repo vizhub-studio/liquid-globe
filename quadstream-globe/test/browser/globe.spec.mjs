@@ -124,7 +124,7 @@ test("oversized Canada ADM1 downloads once through the reservation handoff", asy
   const globe = await centerOn(page, [100, -60, 0], 6);
   await expect(globe).toHaveAttribute("data-subdivision-focus", /CAN/);
   await expect
-    .poll(() => layerPhase(page, "can-adm1"), { timeout: 120000 + 120000 })
+    .poll(() => layerPhase(page, "can-adm1"), { timeout: 240000 })
     .toBe("ready");
   const { regional, downloads } = await regionalStats(page);
   expect(regional.renderedLayers).toBeGreaterThan(0);
