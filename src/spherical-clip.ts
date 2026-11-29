@@ -2,7 +2,7 @@
 // cone boundary keep their inside vertices plus the exact boundary crossings;
 // every outside run collapses to a walk along the (padded) cone boundary, in
 // the winding direction that preserves the polygon's interior side. Source
-// geometry and Quadstream topology are never modified.
+// geometry and Liquid Globe topology are never modified.
 import {
   isCapVisible,
   lonLatToVec,

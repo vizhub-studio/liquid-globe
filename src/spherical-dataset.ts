@@ -301,7 +301,7 @@ function* prepareSpherical(
   return { source, signatures, topology, priorities, prepared };
 }
 /** Geographic in-memory dataset. No planar viewport index or v1 partition serialization. */
-export class SphericalQuadstreamDataset {
+export class SphericalLiquidGlobeDataset {
   readonly coordinateMode = "spherical-d3" as const;
   readonly topology: Topology;
   readonly priorities: SphericalPriorities;
@@ -450,20 +450,20 @@ export class SphericalQuadstreamDataset {
   static async create(
     input: FeatureCollection,
     options: SphericalBuildOptions & CooperativeOptions = {},
-  ): Promise<SphericalQuadstreamDataset> {
+  ): Promise<SphericalLiquidGlobeDataset> {
     const prepared = await runCooperative(
       prepareSpherical(input, options.maxLevel ?? 20, options.escalateCapacity),
       options,
     );
     options.signal?.throwIfAborted();
-    return new SphericalQuadstreamDataset(input, options, prepared);
+    return new SphericalLiquidGlobeDataset(input, options, prepared);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
   static createSync(
     input: FeatureCollection,
     options?: SphericalBuildOptions,
-  ): SphericalQuadstreamDataset {
-    return new SphericalQuadstreamDataset(input, options);
+  ): SphericalLiquidGlobeDataset {
+    return new SphericalLiquidGlobeDataset(input, options);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
   querySync(options: SphericalQueryOptions = {}): QueryResult {
@@ -473,7 +473,7 @@ export class SphericalQuadstreamDataset {
     return this.formatResult(s, results, valid);
   }
   private formatResult(
-    s: ReturnType<SphericalQuadstreamDataset["session"]>,
+    s: ReturnType<SphericalLiquidGlobeDataset["session"]>,
     results: Run[],
     valid: boolean,
   ): QueryResult {
@@ -559,17 +559,17 @@ export class SphericalQuadstreamDataset {
   }
 }
 /** @internal Synchronous reference for algorithm parity tests. */
-export function buildSphericalQuadstreamSync(
+export function buildSphericalLiquidGlobeSync(
   input: FeatureCollection,
   options?: SphericalBuildOptions,
-): SphericalQuadstreamDataset {
-  return SphericalQuadstreamDataset.createSync(input, options);
+): SphericalLiquidGlobeDataset {
+  return SphericalLiquidGlobeDataset.createSync(input, options);
 }
 
 /** Cooperative construction with the same deterministic preparation algorithm. */
-export async function buildSphericalQuadstream(
+export async function buildSphericalLiquidGlobe(
   input: FeatureCollection,
   options: SphericalBuildOptions & CooperativeOptions = {},
-): Promise<SphericalQuadstreamDataset> {
-  return SphericalQuadstreamDataset.create(input, options);
+): Promise<SphericalLiquidGlobeDataset> {
+  return SphericalLiquidGlobeDataset.create(input, options);
 }

@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const temp = mkdtempSync(join(tmpdir(), "quadstream-package-"));
+const temp = mkdtempSync(join(tmpdir(), "liquid-globe-package-"));
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const run = (cmd, args, cwd = root) =>
   execFileSync(cmd, args, {
@@ -31,13 +31,13 @@ try {
     "CHANGELOG.md",
     "dist/index.js",
     "dist/index.d.ts",
-    "bin/quadstream.mjs",
+    "bin/liquid-globe.mjs",
   ]) {
     assert(paths.includes(required), "missing packed file: " + required);
   }
   for (const path of paths) {
     assert(
-      /^(package\.json|README\.md|LICENSE|CHANGELOG\.md|bin\/quadstream\.mjs|dist\/[\w.-]+\.(js|d\.ts))$/.test(
+      /^(package\.json|README\.md|LICENSE|CHANGELOG\.md|bin\/liquid-globe\.mjs|dist\/[\w.-]+\.(js|d\.ts))$/.test(
         path,
       ),
       "unexpected packed file: " + path,
@@ -62,7 +62,7 @@ try {
   );
   const installed = JSON.parse(
     readFileSync(
-      join(temp, "node_modules/@vizhub/quadstream/package.json"),
+      join(temp, "node_modules/liquid-globe/package.json"),
       "utf8",
     ),
   );
@@ -70,6 +70,7 @@ try {
   const sourcePackage = JSON.parse(
     readFileSync(join(root, "package.json"), "utf8"),
   );
+  assert.equal(installed.name, "liquid-globe");
   assert.equal(installed.version, sourcePackage.version);
   assert.equal(Object.keys(installed.dependencies ?? {}).length, 0);
 
@@ -79,20 +80,20 @@ try {
 import assert from 'node:assert/strict';
 `.replace("import assert from 'node:assert/strict';", "") +
       `
-import { buildQuadstream, buildSphericalQuadstream, exportPartitions,
-  QuadstreamSession, QuadstreamLoader, fetchFromBundle, clipWindow, clipToWindow, filterSphericalFeatures } from '@vizhub/quadstream';
-import type { FeatureCollection, QueryResult } from '@vizhub/quadstream';
+import { buildLiquidGlobe, buildSphericalLiquidGlobe, exportPartitions,
+  LiquidGlobeSession, LiquidGlobeLoader, fetchFromBundle, clipWindow, clipToWindow, filterSphericalFeatures } from 'liquid-globe';
+import type { FeatureCollection, QueryResult } from 'liquid-globe';
 const source: FeatureCollection = {type:'FeatureCollection', features:[
   {type:'Feature', id:'line', properties:{}, geometry:{type:'LineString',
     coordinates:[[0,0],[1,1],[2,2]]}}
 ]};
-const planar: QueryResult = await (await buildQuadstream(source, {maxLevel:8})).query({level:7});
+const planar: QueryResult = await (await buildLiquidGlobe(source, {maxLevel:8})).query({level:7});
 if (planar.geojson.features.length !== 1) throw new Error('planar query failed');
-const bundle = exportPartitions(await buildQuadstream(source, {maxLevel:8}), {fileDepth:2});
-const session = new QuadstreamSession(bundle.manifest);
-const result = await new QuadstreamLoader(session, fetchFromBundle(bundle)).loadLatest({level:7});
+const bundle = exportPartitions(await buildLiquidGlobe(source, {maxLevel:8}), {fileDepth:2});
+const session = new LiquidGlobeSession(bundle.manifest);
+const result = await new LiquidGlobeLoader(session, fetchFromBundle(bundle)).loadLatest({level:7});
 if (!result.complete || result.geojson.features.length !== 1) throw new Error('partition query failed');
-const spherical: QueryResult = await (await buildSphericalQuadstream(source, {maxLevel:8})).query({level:7});
+const spherical: QueryResult = await (await buildSphericalLiquidGlobe(source, {maxLevel:8})).query({level:7});
 if (spherical.geojson.features.length !== 1) throw new Error('spherical query failed');
 const polygon: FeatureCollection = {type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[[[-2,-2],[-2,2],[2,2],[2,-2],[-2,-2]]]}}]};
 const window = clipWindow(1,0,0,0.2);
@@ -124,7 +125,7 @@ if (filterSphericalFeatures(polygon, window).features.length !== 1 ||
     temp,
     "node_modules",
     ".bin",
-    process.platform === "win32" ? "quadstream.cmd" : "quadstream",
+    process.platform === "win32" ? "liquid-globe.cmd" : "liquid-globe",
   );
   assert.match(
     execFileSync(cli, ["--help"], {
@@ -132,7 +133,7 @@ if (filterSphericalFeatures(polygon, window).features.length !== 1 ||
       encoding: "utf8",
       shell: process.platform === "win32",
     }),
-    /quadstream build/,
+    /liquid-globe build/,
   );
   console.log(
     "Packed package: contents, MIT metadata, ESM, TypeScript, planar/progressive/spherical queries and installed CLI verified.",

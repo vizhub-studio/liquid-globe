@@ -15,26 +15,26 @@ import {
 import type {
   FeatureCollection,
   PartitionRecord,
-  QuadstreamManifest,
+  LiquidGlobeManifest,
   QueryOptions,
 } from "./types.js";
 
 /** Progressive session: validates every partition before changing observable state. */
-export class QuadstreamSession {
-  readonly manifest: QuadstreamManifest;
+export class LiquidGlobeSession {
+  readonly manifest: LiquidGlobeManifest;
   private readonly loaded = new Set<string>();
   private readonly vertices = new Map<number, PartitionRecord>();
   private readonly tree;
   private readonly featureIndex;
   private readonly partitionByKey;
   private readonly validityCache = new Map<number, boolean>();
-  constructor(manifest: QuadstreamManifest) {
+  constructor(manifest: LiquidGlobeManifest) {
     if (
-      manifest?.format !== "quadstream" ||
+      manifest?.format !== "liquid-globe" ||
       manifest.version !== 1 ||
       !Array.isArray(manifest.partitions)
     )
-      throw new Error("Unsupported Quadstream manifest");
+      throw new Error("Unsupported Liquid Globe manifest");
     this.manifest = manifest;
     this.tree = buildArcTrees(
       manifest.arcs,

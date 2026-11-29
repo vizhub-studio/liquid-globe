@@ -1,4 +1,4 @@
-import type { QuadstreamManifest } from "./types.js";
+import type { LiquidGlobeManifest } from "./types.js";
 type Obj = Record<string, unknown>;
 function fail(field: string): never {
   throw new Error("Invalid manifest: " + field);
@@ -28,10 +28,10 @@ function bounds(v: unknown, f: string): void {
 }
 export const MANIFEST_VERSION = 1;
 /** Runtime v1 schema and cross-reference checks for untrusted JSON manifests. */
-export function validateManifest(input: unknown): QuadstreamManifest {
+export function validateManifest(input: unknown): LiquidGlobeManifest {
   const m = object(input, "root");
-  if (m.format !== "quadstream" || m.version !== MANIFEST_VERSION)
-    throw new Error("Unsupported Quadstream manifest version");
+  if (m.format !== "liquid-globe" || m.version !== MANIFEST_VERSION)
+    throw new Error("Unsupported Liquid Globe manifest version");
   const max = integer(m.maxLevel, 1, 26, "maxLevel");
   integer(m.fileDepth, 1, max, "fileDepth");
   bounds(m.bounds, "bounds");
@@ -141,5 +141,5 @@ export function validateManifest(input: unknown): QuadstreamManifest {
     if (p.minLevel !== min) fail("partition minLevel");
   }
   if (assigned.size !== vertices.length) fail("partition vertex accounting");
-  return input as QuadstreamManifest;
+  return input as LiquidGlobeManifest;
 }

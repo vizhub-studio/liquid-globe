@@ -1,10 +1,10 @@
 import { assertBounds } from "./geometry.js";
-import { QuadstreamLoader } from "./loader.js";
-import type { QuadstreamSession } from "./session.js";
+import { LiquidGlobeLoader } from "./loader.js";
+import type { LiquidGlobeSession } from "./session.js";
 import type { QueryOptions, Bounds } from "./types.js";
 export type MapQuery = Omit<QueryOptions, "validate">;
 export interface MapFrame {
-  result: Awaited<ReturnType<QuadstreamSession["query"]>>;
+  result: Awaited<ReturnType<LiquidGlobeSession["query"]>>;
   targetLevel: number;
   final: boolean;
   loadedPartitions: number;
@@ -42,7 +42,7 @@ export class ProgressiveMap implements ProgressiveMapClient {
   private readonly retries: number;
   private readonly retryDelay: number;
   constructor(
-    readonly loader: QuadstreamLoader,
+    readonly loader: LiquidGlobeLoader,
     options: { retries?: number; retryDelayMs?: number } = {},
   ) {
     this.retries = options.retries ?? 2;

@@ -97,8 +97,8 @@ export interface PartitionInfo {
   minLevel: number;
   bounds: Bounds;
 }
-export interface QuadstreamManifest {
-  format: "quadstream";
+export interface LiquidGlobeManifest {
+  format: "liquid-globe";
   version: 1;
   maxLevel: number;
   fileDepth: number;
@@ -109,6 +109,6 @@ export interface QuadstreamManifest {
   partitions: PartitionInfo[];
 }
 export interface PartitionBundle {
-  manifest: QuadstreamManifest;
+  manifest: LiquidGlobeManifest;
   partitions: Map<string, Uint8Array>;
 }

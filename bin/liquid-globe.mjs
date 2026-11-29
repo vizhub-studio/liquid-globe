@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import { TextDecoder } from "node:util";
 import {
-  buildQuadstream,
+  buildLiquidGlobe,
   exportPartitions,
-  QuadstreamSession,
+  LiquidGlobeSession,
   importGeoJSON,
   importTopoJSON,
   exportGeoJSON,
@@ -15,12 +15,12 @@ import {
   validateManifest,
 } from "../dist/index.js";
 
-const usage = `Quadstream (development preview)
-  quadstream build INPUT OUTPUT_DIR [--max-level N] [--file-depth N] [--max-bytes N]
-  quadstream validate INPUT_OR_BUNDLE [--max-bytes N]
-  quadstream inspect BUNDLE [--max-bytes N]
-  quadstream query BUNDLE [--level N] [--bounds xmin,ymin,xmax,ymax] [--format geojson|topojson] [--output FILE] [--max-bytes N]
-  quadstream benchmark INPUT [--max-level N] [--iterations N] [--max-bytes N]
+const usage = `Liquid Globe
+  liquid-globe build INPUT OUTPUT_DIR [--max-level N] [--file-depth N] [--max-bytes N]
+  liquid-globe validate INPUT_OR_BUNDLE [--max-bytes N]
+  liquid-globe inspect BUNDLE [--max-bytes N]
+  liquid-globe query BUNDLE [--level N] [--bounds xmin,ymin,xmax,ymax] [--format geojson|topojson] [--output FILE] [--max-bytes N]
+  liquid-globe benchmark INPUT [--max-level N] [--iterations N] [--max-bytes N]
 Inputs are GeoJSON or TopoJSON files; all coordinates are planar. Output paths must not exist.
 Exit codes: 0 success, 1 data/IO failure, 2 usage error.
 `;
@@ -86,7 +86,7 @@ async function manifest(dir, read) {
 }
 async function load(dir, read) {
   const m = await manifest(dir, read),
-    session = new QuadstreamSession(m);
+    session = new LiquidGlobeSession(m);
   for (const p of m.partitions)
     session.load(p.key, await read(join(dir, p.key + ".qstr")));
   return { m, session };
@@ -148,7 +148,7 @@ async function main() {
         "file-depth",
       );
     const bundle = exportPartitions(
-      await buildQuadstream(asSource(json(await read(input))), {
+      await buildLiquidGlobe(asSource(json(await read(input))), {
         maxLevel: level,
       }),
       { fileDepth: depth },
@@ -216,7 +216,7 @@ async function main() {
     runs = [];
   for (let i = 0; i < iterations; i++) {
     const start = performance.now(),
-      dataset = await buildQuadstream(data, { maxLevel: level }),
+      dataset = await buildLiquidGlobe(data, { maxLevel: level }),
       built = performance.now(),
       bundle = exportPartitions(dataset, { fileDepth: Math.min(4, level) }),
       packed = performance.now();
