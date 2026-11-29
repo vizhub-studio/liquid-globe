@@ -2,7 +2,7 @@ import { MIN_AUTO_LEVEL } from "../../examples/globe/lod.mjs";
 
 // Both applications register the identical scenarios with their own Playwright instance.
 export function registerGlobeSuite(test, expect, { entry }) {
-  const url = entry + "?fixture=1";
+  const url = entry + "?fixture=1&smooth=0";
   const globe = (page) => page.locator("#globe");
   async function openSettings(page) {
     if (await page.locator("#panel").isHidden())
@@ -10,11 +10,6 @@ export function registerGlobeSuite(test, expect, { entry }) {
   }
   // Existing tests assert exact synchronous camera state, so they run with
   // smooth navigation off; the smoothing tests opt in with ?smooth=1.
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() =>
-      localStorage.setItem("quadstream-globe-nav", '{"smooth":false}'),
-    );
-  });
   // The status changes when the worker responds, before the next animation
   // frame publishes the canvas diagnostics. Wait for the actual requested frame.
   const ready = async (page) => {
@@ -365,7 +360,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
     page,
   }) => {
     test.slow();
-    await page.goto(entry);
+    await page.goto(entry + "?smooth=0");
     await ready(page);
     await manual(page, 4);
     const a = await state(page);
@@ -413,7 +408,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
     page,
   }) => {
     test.slow();
-    await page.goto(entry + "?atlas=110m");
+    await page.goto(entry + "?atlas=110m&smooth=0");
     await ready(page);
     const box = await globe(page).boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -439,7 +434,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
   test("opt-in bounding-cap culling matches unculled pixels across Atlantic, Pacific, and polar views", async ({
     page,
   }) => {
-    await page.goto(entry);
+    await page.goto(entry + "?smooth=0");
     await ready(page);
     const mismatches = await page.evaluate(async () => {
       const [{ createGlobeRenderer }, { decodeCountries }] = await Promise.all([
@@ -513,7 +508,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
   test("culling minimap renders in bottom-right box with pointer-events none and updates on zoom", async ({
     page,
   }) => {
-    await page.goto(entry);
+    await page.goto(entry + "?smooth=0");
     await ready(page);
     const mini = page.locator("#minimap");
     await expect(mini).toBeVisible();
@@ -531,7 +526,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
     page,
   }) => {
     test.setTimeout(180000);
-    await page.goto(entry + "?fixture=1");
+    await page.goto(url);
     await ready(page);
     const result = await page.evaluate(async () => {
       const [{ createGlobeRenderer }, { decodeCountries }] = await Promise.all([
@@ -656,7 +651,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
       await ready(page);
       await expect(globe(page)).toHaveAttribute("data-draw-mode", /clip|cull/);
     };
-    await page.goto(entry);
+    await page.goto(entry + "?smooth=0");
     await zoomIn();
     await expect(globe(page)).toHaveAttribute("data-draw-mode", "clip");
     const clipped = await globe(page).evaluate((el) => ({
@@ -678,7 +673,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
       contentType: "image/png",
     });
 
-    await page.goto(entry + "?clip=0&atlas=110m");
+    await page.goto(entry + "?clip=0&atlas=110m&smooth=0");
     // Cull-only draws every visible vertex each frame; the 50m default is too
     // heavy for a software-GL screenshot and the draw mode ignores the atlas.
     await zoomIn();
@@ -693,7 +688,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
         hidden: Number(el.dataset.hiddenPolygons),
         vertices: Number(el.dataset.vertices),
       }));
-    await page.goto(entry + "?atlas=110m");
+    await page.goto(entry + "?atlas=110m&smooth=0");
     await ready(page);
     await manual(page, 4);
     const coarse = await read();
@@ -761,14 +756,12 @@ export function registerGlobeSuite(test, expect, { entry }) {
   test("holding D accelerates zoom in, release coasts, C flies back out, then frames stop", async ({
     page,
   }) => {
-    await page.addInitScript(() =>
-      localStorage.setItem(
-        "quadstream-globe-nav",
-        '{"smooth":true,"flyZoom":0.25}',
-      ),
-    );
     await page.goto(flightUrl);
     await ready(page);
+    await page.locator("#nav-fly-zoom").evaluate((el) => {
+      el.value = "0.3";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     const a = await state(page);
     await page.keyboard.down("KeyD");
     await page.waitForTimeout(150);
@@ -862,14 +855,12 @@ export function registerGlobeSuite(test, expect, { entry }) {
       });
   });
   test("holding D traverses LOD without a request storm", async ({ page }) => {
-    await page.addInitScript(() =>
-      localStorage.setItem(
-        "quadstream-globe-nav",
-        '{"smooth":true,"flyZoom":0.25}',
-      ),
-    );
     await page.goto(flightUrl);
     await ready(page);
+    await page.locator("#nav-fly-zoom").evaluate((el) => {
+      el.value = "0.3";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     const before = (await state(page)).requests;
     await page.keyboard.down("KeyD");
     await page.waitForTimeout(1200);
@@ -888,10 +879,6 @@ export function registerGlobeSuite(test, expect, { entry }) {
     page,
   }) => {
     await page.addInitScript(() => {
-      localStorage.setItem(
-        "quadstream-globe-nav",
-        '{"smooth":true,"flyZoom":1}',
-      );
       const NativeWorker = window.Worker;
       window.Worker = class extends NativeWorker {
         constructor(url, options) {
