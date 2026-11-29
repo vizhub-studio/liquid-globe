@@ -720,13 +720,17 @@ export function mountGlobe(root) {
       schedule();
     },
   });
-  function startupProgress(progress) {
+  // Progress arrives from the worker many times per second (every stage change
+  // bypasses the worker's own throttle), so paint at most once per interval and
+  // always show the latest value. Hiding is immediate and cancels pending paints.
+  const PROGRESS_PAINT_MS = 300;
+  let progressTimer = 0,
+    pendingProgress = null,
+    lastProgressPaint = -Infinity;
+  function paintProgress(progress) {
     const box = $("startup-progress"),
       bar = $("startup-progress-bar");
-    if (!progress) {
-      box.hidden = true;
-      return;
-    }
+    lastProgressPaint = performance.now();
     box.hidden = false;
     const determinate =
       Number.isFinite(progress.completed) &&
@@ -744,6 +748,27 @@ export function mountGlobe(root) {
       bar.max = progress.total;
       bar.value = Math.min(progress.completed, progress.total);
     } else bar.removeAttribute("value");
+  }
+  function startupProgress(progress) {
+    clearTimeout(progressTimer);
+    progressTimer = 0;
+    pendingProgress = null;
+    if (!progress) {
+      $("startup-progress").hidden = true;
+      return;
+    }
+    const wait = PROGRESS_PAINT_MS - (performance.now() - lastProgressPaint);
+    if ($("startup-progress").hidden || wait <= 0) {
+      paintProgress(progress);
+      return;
+    }
+    pendingProgress = progress;
+    progressTimer = setTimeout(() => {
+      progressTimer = 0;
+      const next = pendingProgress;
+      pendingProgress = null;
+      if (next && !disposed) paintProgress(next);
+    }, wait);
   }
   function error(e) {
     startupProgress(null);
