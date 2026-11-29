@@ -125,8 +125,7 @@ export function mountGlobe(root) {
       projectionKit.unitExtent(initialProjection),
     ),
   };
-  const NAV_KEY = "quadstream-globe-nav",
-    NAV_DEFAULTS = {
+  const NAV_DEFAULTS = {
       smooth: true,
       response: 300,
       damping: 1,
@@ -144,12 +143,6 @@ export function mountGlobe(root) {
       ["drag", "nav-drag"],
     ];
   const nav = (() => {
-    let stored = {};
-    try {
-      stored = JSON.parse(localStorage.getItem(NAV_KEY) ?? "{}") ?? {};
-    } catch (e) {
-      void e;
-    }
     const params = new URLSearchParams(location.search),
       reduced = globalThis.matchMedia?.(
         "(prefers-reduced-motion: reduce)",
@@ -157,9 +150,8 @@ export function mountGlobe(root) {
     const merged = {
       ...NAV_DEFAULTS,
       ...(reduced ? { smooth: false } : {}),
-      ...stored,
     };
-    // ?smooth=0 / ?smooth=1 overrides the stored preference for A/B and tests.
+    // ?smooth=0 / ?smooth=1 overrides the default for A/B and tests.
     if (params.has("smooth")) merged.smooth = params.get("smooth") !== "0";
     return merged;
   })();
@@ -192,15 +184,8 @@ export function mountGlobe(root) {
     ),
   );
   const focusResolver = createGeographicFocus(d3.geoContains, d3.geoCentroid);
-  const SUBDIVISION_KEY = "quadstream-globe-subdivision-thresholds";
+  // Subdivision thresholds start from the defaults on every page load.
   let thresholds = normalizeSubdivisionThresholds();
-  try {
-    thresholds = normalizeSubdivisionThresholds(
-      JSON.parse(localStorage.getItem(SUBDIVISION_KEY) ?? "{}"),
-    );
-  } catch {
-    /* storage is optional */
-  }
   const focusControl = $("focused-subdivisions");
   const neighborControl = $("neighbor-count");
   let neighborCount = DEFAULT_NEIGHBOR_COUNT;
@@ -1007,11 +992,6 @@ export function mountGlobe(root) {
       moving = false;
       syncState();
     }
-    try {
-      localStorage.setItem(NAV_KEY, JSON.stringify(nav));
-    } catch (e) {
-      void e;
-    }
     schedule();
   }
   $("smooth").checked = nav.smooth;
@@ -1039,11 +1019,6 @@ export function mountGlobe(root) {
         [key]: Number($(key + "-threshold").value),
       });
       syncSubdivisionControls();
-      try {
-        localStorage.setItem(SUBDIVISION_KEY, JSON.stringify(thresholds));
-      } catch {
-        /* storage is optional */
-      }
       schedule();
     });
   }
