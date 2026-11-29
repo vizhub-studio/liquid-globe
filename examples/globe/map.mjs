@@ -426,15 +426,22 @@ export function createGlobeRenderer(
       // Reapply in publication order with the original canvas blend mode,
       // rather than blending a flattened transparent raster over the base.
       for (const batch of view.batches) paint(batch);
-      // Preserve clipping diagnostics across base redraws. Async slices update
-      // their own tree counters; the next base frame reads the current sums.
-      for (const tree of trees) {
-        const totals = tree.lineStats.quadtree;
-        if (!totals) continue;
-        const combined = (lineStats.quadtree ??= {});
-        for (const [key, value] of Object.entries(totals))
-          combined[key] = (combined[key] ?? 0) + value;
-      }
+      // Read live clipping totals even when the last base frame has already
+      // been published and the cooperative overlay is still completing.
+      Object.defineProperty(lineStats, "quadtree", {
+        enumerable: true,
+        get() {
+          let combined;
+          for (const tree of trees) {
+            const totals = tree.lineStats.quadtree;
+            if (!totals) continue;
+            combined ??= {};
+            for (const [key, value] of Object.entries(totals))
+              combined[key] = (combined[key] ?? 0) + value;
+          }
+          return combined;
+        },
+      });
       if (changed && trees.length) {
         let current = 0,
           batch = null,
