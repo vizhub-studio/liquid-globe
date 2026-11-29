@@ -30,7 +30,7 @@ Before moving files, inventory the transitive import graph of both globe applica
 - React globe: rendering orchestration, canvas/DOM integration, camera interaction and animation, keyboard and pointer bindings, application state, settings and UI. Keep browser-specific worker entry points and asset wiring here unless already supported by the core.
 - Archive: legacy-only application bootstrap, UI, routes and integration code. No active code may import from archive.
 
-Preserve existing algorithms, defaults, cache semantics, cancellation, request deduplication and public package exports. Internal core modules may be consumed by the in-repository React application through the existing build boundary; do not expand the published API or introduce React/DOM dependencies into core. If a candidate cannot be extracted without changing behavior or the public API, retain it in the active application and document why.
+Preserve existing algorithms, defaults, cache semantics, cancellation and request deduplication. Public API changes are permitted where they establish a coherent framework-independent core boundary. Prefer intentional, documented exports over private cross-package imports; update all consumers, types, tests and API documentation. Identify breaking changes and their semantic-versioning implications; publishing a release remains out of scope. Do not introduce React/DOM dependencies into core. If extraction requires unrelated behavior changes, retain the candidate in the active application and document why.
 
 ### Implementation commit sequence
 
@@ -44,15 +44,15 @@ Each commit should leave active imports resolvable and avoid unrelated feature c
 ## Acceptance criteria
 
 - Core extraction is supported by a module-level inventory and focused tests; no new React or DOM dependency enters the framework-independent core.
-- Existing public exports and runtime behavior remain stable; no duplicate maintained implementations or active imports from archive.
+- Public API changes are limited to those justified by the extraction, documented and tested; runtime behavior remains stable; no duplicate maintained implementations or active imports from archive.
 
 - All historical implementation directories are under archive; original attribution and tracked historical files preserved.
 - No active imports, npm scripts (direct or indirect), CI jobs, dev-server routes, builds, lint/format tasks or test runs depend on archive.
 - React/Vite globe remains the default development and deployed application with unchanged visible behavior, loading, subdivisions, navigation, rendering and worker functionality.
-- Progressive map and core library/CLI remain functional; npm package public API and package contents unchanged.
+- Progressive map and core library/CLI remain functional; npm package exports and contents reflect intentional core extraction; package validation passes.
 - Unique legacy regression coverage is retained in the canonical suite; redundant legacy parity/baseline runs retired.
 - Validate root typecheck/unit tests, lint, npm package validation, React check/build, canonical Chromium/WebKit browser tests and Pages smoke test; audit references to old paths and archive dependencies.
-- No algorithm, feature, styling, API or dependency changes beyond what is strictly necessary for relocation and cleanup.
+- No algorithm, feature, styling or dependency changes beyond what is strictly necessary for relocation and cleanup; intentional API changes supporting core extraction are allowed.
 
 ## Out of scope
 
