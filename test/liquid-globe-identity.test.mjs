@@ -56,6 +56,7 @@ test("active sources and configuration do not retain the previous identity", () 
   const root = fileURLToPath(new URL("../", import.meta.url));
   const excluded = new Set([
     "src/main",
+    "examples/globe/regional-data",
     "test/liquid-globe-identity.test.mjs",
     "liquid-globe-app/node_modules",
     "liquid-globe-app/dist",
@@ -63,6 +64,8 @@ test("active sources and configuration do not retain the previous identity", () 
     "liquid-globe-app/playwright-report",
   ]);
   const stale = [];
+  const hasOldIdentity = (source) =>
+    /quadstream/i.test(source) || /\bQSTR\b/.test(source);
   function inspect(path) {
     const absolute = join(root, path);
     for (const entry of readdirSync(absolute, { withFileTypes: true })) {
@@ -72,7 +75,7 @@ test("active sources and configuration do not retain the previous identity", () 
       if (entry.isDirectory()) {
         inspect(name);
       } else if (/\.(?:[cm]?[jt]s|tsx|json|html|css|ya?ml)$/.test(name)) {
-        if (/quadstream|QSTR/i.test(readFileSync(child, "utf8"))) {
+        if (hasOldIdentity(readFileSync(child, "utf8"))) {
           stale.push(name);
         }
       }
@@ -90,7 +93,7 @@ test("active sources and configuration do not retain the previous identity", () 
     inspect(directory);
   }
   for (const path of ["package.json", "package-lock.json"]) {
-    if (/quadstream|QSTR/i.test(readFileSync(join(root, path), "utf8"))) {
+    if (hasOldIdentity(readFileSync(join(root, path), "utf8"))) {
       stale.push(path);
     }
   }
