@@ -41,8 +41,7 @@ const state = {
   interacting: false,
   ...resizedView({}, canvas.clientWidth, canvas.clientHeight),
 };
-const NAV_KEY = "quadstream-globe-nav",
-  NAV_DEFAULTS = {
+const NAV_DEFAULTS = {
     smooth: true,
     response: 300,
     damping: 1,
@@ -60,12 +59,6 @@ const NAV_KEY = "quadstream-globe-nav",
     ["drag", "nav-drag"],
   ];
 const nav = (() => {
-  let stored = {};
-  try {
-    stored = JSON.parse(localStorage.getItem(NAV_KEY) ?? "{}") ?? {};
-  } catch (e) {
-    void e;
-  }
   const params = new URLSearchParams(location.search),
     reduced = globalThis.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
@@ -73,9 +66,8 @@ const nav = (() => {
   const merged = {
     ...NAV_DEFAULTS,
     ...(reduced ? { smooth: false } : {}),
-    ...stored,
   };
-  // ?smooth=0 / ?smooth=1 overrides the stored preference for A/B and tests.
+  // ?smooth=0 / ?smooth=1 overrides the default for A/B and tests.
   if (params.has("smooth")) merged.smooth = params.get("smooth") !== "0";
   return merged;
 })();
@@ -715,11 +707,6 @@ function applyNav() {
     camera.snap();
     moving = false;
     syncState();
-  }
-  try {
-    localStorage.setItem(NAV_KEY, JSON.stringify(nav));
-  } catch (e) {
-    void e;
   }
   schedule();
 }
