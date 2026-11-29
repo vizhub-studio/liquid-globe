@@ -54,7 +54,7 @@ The v1 runtime schema (`validateManifest` in `src/manifest-schema.ts`) checks
 format/version, levels, bounds, contiguous IDs, signed arc references, path
 connectivity and closure, geometry groups, partition key syntax, checksum/length,
 vertex accounting and minimum levels. Unknown versions fail closed.
-Binary records remain exactly the existing v1 LGLB format; no migration is needed.
+Liquid Globe v1 uses `LGLB` partition magic and the `liquid-globe` manifest format. Previous bundles are intentionally unsupported; rebuild them from source geometry.
 This is structural validation, not proof of geographic accuracy or authenticity.
 Partition checksums are accidental-corruption checks, not signatures.
 

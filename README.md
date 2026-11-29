@@ -4,7 +4,7 @@
 
 [Live globe demo](https://vizhub-studio.github.io/liquid-globe/) · [npm package](https://www.npmjs.com/package/liquid-globe)
 
-<img width="981" height="964" alt="Interactive Liquid Globe globe" src="https://github.com/user-attachments/assets/1b54d21a-ea13-4cdf-b88c-6048b3e009dc" />
+<img width="981" height="964" alt="Interactive Liquid Globe visualization" src="https://github.com/user-attachments/assets/1b54d21a-ea13-4cdf-b88c-6048b3e009dc" />
 
 Liquid Globe builds shared geographic topology once and reconstructs geometry at different levels of detail. The TypeScript ESM core has no runtime dependencies.
 

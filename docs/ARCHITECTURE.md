@@ -66,7 +66,7 @@ A deterministic static packed bounding-volume hierarchy provides R-tree-like pru
 
 - Header: 4 ASCII bytes `LGLB`, little-endian uint16 version `1`, little-endian uint32 record count.
 - Record (22 bytes): little-endian uint32 vertex ID, float64 x, float64 y, uint16 assigned level.
-- Manifest (JSON): format and version, tree depth, fileDepth, bounds, feature and shared-arc references, per-vertex level/critical flag, and partition metadata.
+- Manifest (JSON): format `liquid-globe` and version `1`, tree depth, fileDepth, bounds, feature and shared-arc references, per-vertex level/critical flag, and partition metadata.
 - Partition metadata: key, byte length, FNV-1a 32-bit hexadecimal checksum, vertex IDs, minimum level, record bounds.
 
 A mandatory `base` partition contains all critical vertices plus low-depth levels. Remaining vertices are grouped under coarser ancestor cells at `fileDepth` intervals. Partition creation sorts record IDs and keys, resulting in deterministic bytes for identical input.

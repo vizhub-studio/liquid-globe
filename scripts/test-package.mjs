@@ -61,10 +61,7 @@ try {
     temp,
   );
   const installed = JSON.parse(
-    readFileSync(
-      join(temp, "node_modules/liquid-globe/package.json"),
-      "utf8",
-    ),
+    readFileSync(join(temp, "node_modules/liquid-globe/package.json"), "utf8"),
   );
   assert.equal(installed.license, "MIT");
   const sourcePackage = JSON.parse(

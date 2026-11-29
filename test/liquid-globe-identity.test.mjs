@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as api from "../dist/index.js";
 
 test("Liquid Globe uses its own public API and wire identity", async () => {
@@ -12,7 +15,15 @@ test("Liquid Globe uses its own public API and wire identity", async () => {
         properties: {},
         geometry: {
           type: "Polygon",
-          coordinates: [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]],
+          coordinates: [
+            [
+              [0, 0],
+              [10, 0],
+              [10, 10],
+              [0, 10],
+              [0, 0],
+            ],
+          ],
         },
       },
     ],
@@ -39,4 +50,49 @@ test("partition encoder uses LGLB and rejects the retired magic", () => {
   const previous = new Uint8Array(bytes);
   previous.set([81, 83, 84, 82], 0);
   assert.throws(() => api.decodePartition(previous), /magic/i);
+});
+
+test("active sources and configuration do not retain the previous identity", () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const excluded = new Set([
+    "src/main",
+    "test/liquid-globe-identity.test.mjs",
+    "liquid-globe-app/node_modules",
+    "liquid-globe-app/dist",
+    "liquid-globe-app/test-results",
+    "liquid-globe-app/playwright-report",
+  ]);
+  const stale = [];
+  function inspect(path) {
+    const absolute = join(root, path);
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      const child = join(absolute, entry.name);
+      const name = relative(root, child).replaceAll("\\", "/");
+      if (excluded.has(name) || entry.name === "node_modules") continue;
+      if (entry.isDirectory()) {
+        inspect(name);
+      } else if (/\.(?:[cm]?[jt]s|tsx|json|html|css|ya?ml)$/.test(name)) {
+        if (/quadstream|QSTR/i.test(readFileSync(child, "utf8"))) {
+          stale.push(name);
+        }
+      }
+    }
+  }
+  for (const directory of [
+    "src",
+    "bin",
+    "examples",
+    "scripts",
+    "test",
+    "liquid-globe-app",
+    ".github/workflows",
+  ]) {
+    inspect(directory);
+  }
+  for (const path of ["package.json", "package-lock.json"]) {
+    if (/quadstream|QSTR/i.test(readFileSync(join(root, path), "utf8"))) {
+      stale.push(path);
+    }
+  }
+  assert.deepEqual(stale, []);
 });

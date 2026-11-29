@@ -7,7 +7,7 @@ export default tseslint.config(
     ignores: [
       "dist/**",
       "node_modules/**",
-      "LiquidGlobe00/**",
+      "Quadstream00/**",
       "liquid-globe-app/**",
       "src/main/webapp/**",
     ],

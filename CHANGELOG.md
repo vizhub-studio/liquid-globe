@@ -8,7 +8,7 @@
 
 ## 0.1.0 (unreleased)
 
-First planned experimental npm release of the modern Liquid Globe library.
+First planned experimental npm release of the modern library, then named Quadstream.
 
 - Deterministic shared topology, sparse quadtree and BLG reconstruction.
 - Planar GeoJSON/TopoJSON interchange, viewport selection, v1 binary partitions,
