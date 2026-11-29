@@ -55,7 +55,7 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("rendering defaults and persisted focus opt-out", async ({ page }) => {
+test("rendering defaults and bounded neighborhood controls reset on reload", async ({ page }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   await page.goto(entry + "?fixture=1");
   await page.locator("#settings-toggle").click();
@@ -69,11 +69,26 @@ test("rendering defaults and persisted focus opt-out", async ({ page }) => {
   await expect(quadtree).not.toBeChecked();
   await blendMode.selectOption("source-over");
   await expect(blendMode).toHaveValue("source-over");
+  const count = page.locator("#neighbor-count");
+  await expect(count).toBeHidden();
   await toggle.uncheck();
   await expect(toggle).not.toBeChecked();
+  await expect(count).toBeVisible();
+  await expect(count).toHaveValue("5");
+  await expect(count).toHaveAttribute("min", "1");
+  await expect(count).toHaveAttribute("max", "20");
+  await count.fill("20");
+  await expect(page.locator("#neighbor-count-value")).toHaveText("20");
+  await toggle.check();
+  await expect(count).toBeHidden();
+  await toggle.uncheck();
+  await expect(count).toHaveValue("20");
   await page.reload();
   await page.locator("#settings-toggle").click();
-  await expect(toggle).not.toBeChecked();
+  await expect(toggle).toBeChecked();
+  await expect(count).toBeHidden();
+  await toggle.uncheck();
+  await expect(count).toHaveValue("5");
   await expect(quadtree).toBeChecked();
   await expect(blendMode).toHaveValue("overlay");
 });
@@ -164,6 +179,17 @@ test("focused navigation admits only the selected US state county mesh", async (
     .poll(focus, { timeout: 60000 })
     .toEqual({ country: "USA", state: "48" });
   await expect.poll(active).toEqual(["us-states", "us-counties-48"]);
+  await page.locator("#settings-toggle").click();
+  await page.locator("#focused-subdivisions").uncheck();
+  await expect.poll(async () => (await focus()).states?.length).toBe(5);
+  const neighborhood = (await focus()).states;
+  expect(neighborhood[0]).toBe("48");
+  await move(-98, 31, 8);
+  await expect.poll(async () => (await focus()).states).toEqual(neighborhood);
+  await page.locator("#neighbor-count").fill("1");
+  await expect.poll(focus).toEqual({ country: "USA", state: "48" });
+  await expect.poll(active).toEqual(["us-states", "us-counties-48"]);
+  await page.locator("#focused-subdivisions").check();
   await move(-120, 37, 8);
   await expect.poll(active).toEqual(["us-states", "us-counties-06"]);
   const countyDownloads = Object.entries(await downloads()).filter(([url]) =>

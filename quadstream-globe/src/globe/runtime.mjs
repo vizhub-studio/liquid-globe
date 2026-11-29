@@ -1,5 +1,7 @@
 import {
   createGeographicFocus,
+  DEFAULT_NEIGHBOR_COUNT,
+  normalizeNeighborCount,
   createSubdivisionAvailability,
   createUnavailableSubdivisionCue,
   normalizeSubdivisionThresholds,
@@ -189,7 +191,7 @@ export function mountGlobe(root) {
       { type: "module" },
     ),
   );
-  const focusResolver = createGeographicFocus(d3.geoContains);
+  const focusResolver = createGeographicFocus(d3.geoContains, d3.geoCentroid);
   const SUBDIVISION_KEY = "quadstream-globe-subdivision-thresholds";
   let thresholds = normalizeSubdivisionThresholds();
   try {
@@ -199,20 +201,22 @@ export function mountGlobe(root) {
   } catch {
     /* storage is optional */
   }
-  const FOCUS_KEY = "quadstream-globe-focused-subdivisions";
   const focusControl = $("focused-subdivisions");
-  try {
-    focusControl.checked = localStorage.getItem(FOCUS_KEY) !== "false";
-  } catch {
-    focusControl.checked = true;
-  }
+  const neighborControl = $("neighbor-count");
+  let neighborCount = DEFAULT_NEIGHBOR_COUNT;
+  focusControl.checked = true;
   if (params.has("focused"))
     focusControl.checked = params.get("focused") !== "0";
+  function syncNeighborControls() {
+    $("neighbor-count-row").hidden = focusControl.checked;
+    neighborControl.value = String(neighborCount);
+    $("neighbor-count-value").textContent = String(neighborCount);
+  }
+  syncNeighborControls();
   let focus = null,
     stateIndexRequested = false;
   const loadingStateFeatures = new Map();
   function resolveFocus(view, enabled) {
-    if (!focusControl.checked) return null;
     if (!enabled) return {};
     const resolved = focusResolver.resolve(view, thresholds);
     if (
@@ -226,7 +230,7 @@ export function mountGlobe(root) {
         .then(({ data }) => {
           if (disposed) return;
           const features = topojson.feature(data, data.objects.states).features;
-          focusResolver.setStates(features);
+          focusResolver.setStates(features, topojson.neighbors(data.objects.states.geometries));
           for (const feature of features)
             loadingStateFeatures.set(
               String(feature.id).padStart(2, "0"),
@@ -238,7 +242,8 @@ export function mountGlobe(root) {
           if (!disposed) console.warn("State focus unavailable", error);
         });
     }
-    return resolved;
+    return focusControl.checked ? resolved :
+      focusResolver.neighborhood(resolved, neighborCount, availability.countries());
   }
   const regional = createSharedRegionalLayers({
     prefetchSource: (url) => geometryCache.prefetch(url),
@@ -890,7 +895,12 @@ export function mountGlobe(root) {
         original = undefined;
         throw new Error("Expected polygon countries");
       }
-      focusResolver.setCountries(original.features);
+      focusResolver.setCountries(
+        original.features,
+        source.type === "Topology"
+          ? topojson.neighbors(source.objects.countries.geometries)
+          : [],
+      );
       schedule();
       setStatus("Preparing spherical geometry…", "loading");
       const current = new GlobeWorkerClient(
@@ -1038,11 +1048,12 @@ export function mountGlobe(root) {
     });
   }
   listen(focusControl, "change", () => {
-    try {
-      localStorage.setItem(FOCUS_KEY, String(focusControl.checked));
-    } catch {
-      /* storage is optional */
-    }
+    syncNeighborControls();
+    schedule();
+  });
+  listen(neighborControl, "input", () => {
+    neighborCount = normalizeNeighborCount(Number(neighborControl.value));
+    syncNeighborControls();
     schedule();
   });
   listen($("reset"), "click", reset);
