@@ -55,7 +55,7 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("all settings reset on reload and ignore old storage", async ({ page }) => {
+test("settings reset on reload and ignore old storage", async ({ page }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(entry + "?fixture=1");
