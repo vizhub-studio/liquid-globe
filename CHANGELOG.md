@@ -12,6 +12,9 @@ First planned experimental npm release of the modern Quadstream library.
 - Standalone map and globe demos with regression tests.
 - Globe: spring-smoothed pointer navigation and continuous keyboard
   "spaceship" flight (thrust + viscous drag) with tuning sliders.
+- Globe: international ADM1 layers that exceed the source cache budget hand off
+  through a transient reservation, and dense datasets escalate spherical
+  quadtree resolution instead of failing to load.
 - MIT license for modern implementation; legacy license terms preserved.
 - ESM package, TypeScript declarations and clean-install tarball validation.
 

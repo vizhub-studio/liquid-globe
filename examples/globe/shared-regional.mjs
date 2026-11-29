@@ -63,11 +63,13 @@ export function createSharedRegionalLayers({
         (result) => {
           if (token !== generation) return;
           layer.download = false;
-          if (result.cacheable === false)
+          // Oversized sources stay usable through a transient reservation in
+          // the source worker even though they cannot be LRU-retained.
+          if (result.cacheable === false && !result.reserved)
             fail(layer, "Regional source exceeds the source cache budget");
           else {
-            layer.sourceReady = Boolean(result.cached);
-            layer.phase = result.cached ? "downloaded" : "idle";
+            layer.sourceReady = Boolean(result.cached || result.reserved);
+            layer.phase = layer.sourceReady ? "downloaded" : "idle";
           }
           onChange();
         },
