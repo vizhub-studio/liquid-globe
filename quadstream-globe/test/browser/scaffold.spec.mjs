@@ -55,27 +55,81 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   await expect(link).toBeInViewport();
 });
 
-test("rendering defaults and persisted focus opt-out", async ({ page }) => {
+test("all settings reset on reload and ignore old storage", async ({ page }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(entry + "?fixture=1");
-  await page.locator("#settings-toggle").click();
   const quadtree = page.locator("#show-quadtree");
   const blendMode = page.locator("#quadtree-blend-mode");
-  const toggle = page.locator("#focused-subdivisions");
-  await expect(quadtree).toBeChecked();
-  await expect(blendMode).toHaveValue("overlay");
-  await expect(toggle).toBeChecked();
+  const focus = page.locator("#focused-subdivisions");
+  const smooth = page.locator("#smooth");
+  const sliders = [
+    ["adm1-threshold", "3", "4"],
+    ["adm2-threshold", "6", "8"],
+    ["nav-response", "300", "500"],
+    ["nav-damping", "1", "1.5"],
+    ["nav-zoom", "1", "2"],
+    ["nav-fly-pan", "600", "800"],
+    ["nav-fly-zoom", "1", "2"],
+    ["nav-drag", "5", "7"],
+  ];
+  const openSettings = async () => {
+    await page.locator("#settings-toggle").click();
+    await page.locator("#navigation summary").click();
+  };
+  const assertDefaults = async () => {
+    await expect(quadtree).toBeChecked();
+    await expect(blendMode).toHaveValue("overlay");
+    await expect(focus).toBeChecked();
+    await expect(smooth).toBeChecked();
+    for (const [id, value] of sliders)
+      await expect(page.locator("#" + id)).toHaveValue(value);
+  };
+  await openSettings();
+  await assertDefaults();
   await quadtree.uncheck();
-  await expect(quadtree).not.toBeChecked();
   await blendMode.selectOption("source-over");
+  await focus.uncheck();
+  await smooth.uncheck();
+  for (const [id, , value] of sliders) {
+    const control = page.locator("#" + id);
+    await control.fill(value);
+    await expect(control).toHaveValue(value);
+  }
+  await expect(quadtree).not.toBeChecked();
   await expect(blendMode).toHaveValue("source-over");
-  await toggle.uncheck();
-  await expect(toggle).not.toBeChecked();
+  await expect(focus).not.toBeChecked();
+  await expect(smooth).not.toBeChecked();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+
+  // Preferences left behind by older versions must not affect a fresh load.
+  const stale = {
+    "quadstream-globe-nav": '{"smooth":false,"response":500,"flyZoom":2}',
+    "quadstream-globe-subdivision-thresholds": '{"adm1":4,"adm2":8}',
+    "quadstream-globe-focused-subdivisions": "false",
+  };
+  await page.evaluate((entries) => {
+    for (const [key, value] of Object.entries(entries))
+      localStorage.setItem(key, value);
+  }, stale);
   await page.reload();
+  await openSettings();
+  await assertDefaults();
+  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(stale);
+});
+
+test("explicit URL overrides still apply to a fresh page", async ({ page }) => {
+  const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
+  await page.goto(entry + "?fixture=1&smooth=0&focused=0");
   await page.locator("#settings-toggle").click();
-  await expect(toggle).not.toBeChecked();
-  await expect(quadtree).toBeChecked();
-  await expect(blendMode).toHaveValue("overlay");
+  await page.locator("#navigation summary").click();
+  await expect(page.locator("#smooth")).not.toBeChecked();
+  await expect(page.locator("#focused-subdivisions")).not.toBeChecked();
+  await page.goto(entry + "?fixture=1&smooth=1&focused=1");
+  await page.locator("#settings-toggle").click();
+  await page.locator("#navigation summary").click();
+  await expect(page.locator("#smooth")).toBeChecked();
+  await expect(page.locator("#focused-subdivisions")).toBeChecked();
 });
 
 test("focused navigation admits only the selected US state county mesh", async ({
