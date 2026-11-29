@@ -23,7 +23,7 @@ async function openGlobe(page) {
   await page.waitForFunction(
     () =>
       document.querySelector("#status").dataset.phase === "ready" &&
-      document.querySelector("#globe").dataset.mode === "quadstream",
+      document.querySelector("#globe").dataset.mode === "liquid-globe",
     null,
     { timeout: 60000 },
   );

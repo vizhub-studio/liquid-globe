@@ -1,4 +1,4 @@
-# Quadstream Globe
+# Liquid Globe
 
 The React/Vite globe is the published demo. The root library is renderer-independent; the legacy globe remains available for parity tests.
 See the [migration plan](../plans/REACT_VITE_DEMO.md) for historical context.
@@ -30,25 +30,25 @@ browser build, hardware, fixtures, camera trace, viewport and fonts; retain
 raw timings and repeat runs to measure noise. Add instrumentation for actual
 frame time, input-to-frame latency, idle draws, worker and memory metrics, and
 label-off/on comparisons before asserting the plan's proposed thresholds.
-The React app now mounts the legacy globe algorithms through a lifecycle adapter and uses ESM imports and Vite module workers. Both apps register the same 25 browser scenarios from `test/browser/globe-suite.mjs`; the Vite suite tests the production build under `/migration/` in Chromium and WebKit. The legacy entry point and core runtime are unchanged. The published globe includes international ADM1 and US state/county layers. Eligible boundaries use Quadstream reconstruction; the legacy comparison and browser parity suite remain available. City labels and full comparative benchmarks are separate work.
+The React app now mounts the legacy globe algorithms through a lifecycle adapter and uses ESM imports and Vite module workers. Both apps register the same 25 browser scenarios from `test/browser/globe-suite.mjs`; the Vite suite tests the production build under `/migration/` in Chromium and WebKit. The legacy entry point and core runtime are unchanged. The published globe includes international ADM1 and US state/county layers. Eligible boundaries use Liquid Globe reconstruction; the legacy comparison and browser parity suite remain available. City labels and full comparative benchmarks are separate work.
 
 ## GitHub Pages deployment
 
 The public React globe is hosted at
-<https://vizhub-studio.github.io/quadstream/>. In the repository's Settings →
+<https://vizhub-studio.github.io/liquid-globe/>. In the repository's Settings →
 Pages, select GitHub Actions as the publishing source (one-time setup).
 The `globe-pages.yml` workflow builds the root library and this app using the
-committed lockfiles, with Vite base `/quadstream/`. It smoke-tests the actual
+committed lockfiles, with Vite base `/liquid-globe/`. It smoke-tests the actual
 production output under that path in Chromium and WebKit before uploading only
-`quadstream-globe/dist` to Pages. Pull requests build and test without publishing;
+`liquid-globe-app/dist` to Pages. Pull requests build and test without publishing;
 updates to `main` publish automatically, and the workflow can also be dispatched
 manually from `main`. The legacy globe remains available locally and unchanged.
 
 To reproduce the Pages build from this directory after installing dependencies:
 
 ```sh
-npm run build -- --base=/quadstream/
-GLOBE_BASE_PATH=/quadstream/ npx playwright test --config playwright.config.mjs scaffold.spec.mjs
+npm run build -- --base=/liquid-globe/
+GLOBE_BASE_PATH=/liquid-globe/ npx playwright test --config playwright.config.mjs scaffold.spec.mjs
 ```
 
 The default browser parity suite continues to use `/migration/`.

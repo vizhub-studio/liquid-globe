@@ -15,7 +15,7 @@ export default function App() {
     };
   }, []);
   return (
-    <main ref={root} aria-label="Quadstream Globe">
+    <main ref={root} aria-label="Liquid Globe">
       <canvas
         id="globe"
         tabIndex={0}
@@ -62,7 +62,7 @@ export default function App() {
           ></button>
           <a
             id="github-link"
-            href="https://github.com/vizhub-studio/quadstream"
+            href="https://github.com/vizhub-studio/liquid-globe"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="View source on GitHub"
@@ -96,8 +96,8 @@ export default function App() {
             </label>
             <label>
               Geometry
-              <select id="mode" defaultValue="quadstream">
-                <option value="quadstream">Quadstream</option>
+              <select id="mode" defaultValue="liquid-globe">
+                <option value="liquid-globe">Liquid Globe</option>
                 <option value="original">Original</option>
               </select>
             </label>
