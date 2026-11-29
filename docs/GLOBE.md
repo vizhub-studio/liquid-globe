@@ -71,8 +71,8 @@ orthographic globe is the default and keeps its original code paths. The
 other options are Equal Earth, Natural Earth, Mercator, Equirectangular
 (all north-up "world" maps) and Stereographic (a "globe" projection with
 `clipAngle(142)`). They all come from d3-geo core, so there are no new
-dependencies. The choice persists in localStorage
-(`quadstream-globe-projection`), and `?projection=<id>` overrides it.
+dependencies. The choice resets to orthographic on each page load unless
+`?projection=<id>` explicitly overrides it.
 
 The spherical quadtree, BLG trees and queries are projection-independent,
 so switching projection only changes the view. It keeps the centre

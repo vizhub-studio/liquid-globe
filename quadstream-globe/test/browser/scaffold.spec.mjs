@@ -93,7 +93,7 @@ test("rendering defaults and bounded neighborhood controls reset on reload", asy
   await expect(blendMode).toHaveValue("overlay");
 });
 
-test("projection drop-down renders every projection and persists", async ({
+test("projection drop-down renders every projection and resets on reload", async ({
   page,
 }) => {
   const entry = process.env.GLOBE_BASE_PATH ?? "/migration/";
@@ -131,9 +131,14 @@ test("projection drop-down renders every projection and persists", async ({
       .toBeGreaterThan(before);
   }
   await select.selectOption("mercator");
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
   await page.reload();
-  await expect(globe).toHaveAttribute("data-projection", "mercator");
+  await expect(globe).toHaveAttribute("data-projection", "orthographic");
+  await page.locator("#settings-toggle").click();
+  await expect(select).toHaveValue("orthographic");
   await page.goto(entry + "?fixture=1&projection=equal-earth");
+  await expect(globe).toHaveAttribute("data-projection", "equal-earth");
+  await page.reload();
   await expect(globe).toHaveAttribute("data-projection", "equal-earth");
   expect(errors).toEqual([]);
 });
@@ -180,6 +185,7 @@ test("navigation and subdivision settings reset on reload and ignore old storage
     "quadstream-globe-nav": '{"smooth":false,"response":500,"flyZoom":2}',
     "quadstream-globe-subdivision-thresholds": '{"adm1":4,"adm2":8}',
     "quadstream-globe-focused-subdivisions": "false",
+    "quadstream-globe-projection": "mercator",
   };
   await page.evaluate((entries) => {
     for (const [key, value] of Object.entries(entries))
@@ -189,6 +195,11 @@ test("navigation and subdivision settings reset on reload and ignore old storage
   await openSettings();
   await assertDefaults();
   await expect(page.locator("#focused-subdivisions")).toBeChecked();
+  await expect(page.locator("#projection")).toHaveValue("orthographic");
+  await expect(page.locator("#globe")).toHaveAttribute(
+    "data-projection",
+    "orthographic",
+  );
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(stale);
 });
 

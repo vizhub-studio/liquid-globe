@@ -48,7 +48,6 @@ import * as map from "../../../examples/globe/map.mjs";
 import * as geometry from "../../../examples/globe/geometry.mjs";
 import {
   PROJECTIONS,
-  PROJECTION_STORAGE_KEY,
   createProjectionKit,
   isOrthographic,
   normalizeProjectionId,
@@ -103,16 +102,8 @@ export function mountGlobe(root) {
   });
   const drawMinimap = miniCtx ? createMinimapRenderer(d3, miniCtx) : null;
   const projectionKit = createProjectionKit(d3);
-  // ?projection=<id> overrides the stored choice; orthographic is the default.
-  const initialProjection = (() => {
-    let stored = null;
-    try {
-      stored = localStorage.getItem(PROJECTION_STORAGE_KEY);
-    } catch {
-      /* storage is optional */
-    }
-    return normalizeProjectionId(params.get("projection") ?? stored);
-  })();
+  // Explicit URL overrides are allowed; otherwise start from the default.
+  const initialProjection = normalizeProjectionId(params.get("projection"));
   const state = {
     projection: initialProjection,
     rotation: [...projectionDef(initialProjection).reset],
@@ -717,15 +708,9 @@ export function mountGlobe(root) {
   }
   // Switching projection only changes the view: no worker rebuild or fetch.
   // Keep the centre longitude (and latitude, clamped), reset to 1x and snap.
-  function setProjection(id, { persist = true } = {}) {
+  function setProjection(id) {
     id = normalizeProjectionId(id);
     if ($("projection")) $("projection").value = id;
-    if (persist)
-      try {
-        localStorage.setItem(PROJECTION_STORAGE_KEY, id);
-      } catch {
-        /* storage is optional */
-      }
     if (id === state.projection) return;
     advanceCamera();
     const def = projectionDef(id),

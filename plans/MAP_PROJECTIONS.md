@@ -151,9 +151,9 @@ relative to the fitted orthographic globe).
 
 - `App.tsx`: add `<select id="projection">` as the first control in
   Rendering.
-- Persist to localStorage `quadstream-globe-projection`. Add a
-  `?projection=<id>` override, matching the `?smooth=` / `?atlas=`
-  conventions. Default is `orthographic`.
+- Do not persist the selection. Add a `?projection=<id>` override, matching
+  the `?smooth=` / `?atlas=` conventions. Default is `orthographic` on
+  each load.
 - On change: keep the centre longitude (and latitude for globe → globe),
   reset zoom to 1× of the new fitted scale, **snap** the camera (don't
   spring across projections), invalidate the clipper window and overlay

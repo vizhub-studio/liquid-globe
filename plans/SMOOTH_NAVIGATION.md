@@ -111,8 +111,8 @@ Add a "Navigation" group below the LOD row, reusing `.lod-row`,
   can't easily produce unstable settings.
 - `Smoothness` is a macro that scales effective stiffness/damping from the
   base values (0 disables physics); the individual sliders remain for
-  tuning. Persist values in `localStorage` and optionally URL params
-  (existing code already reads `location.search`).
+  tuning. Keep values in memory for the current page, with explicit URL
+  overrides where supported (existing code reads `location.search`).
 - Expose values in `canvas.dataset` (`navMass`, `navForce`, `navDamping`,
   `moving`, `goalScale`, `goalRotation`) for deterministic browser tests.
 - Update `aria-label` on the canvas if behaviour descriptions change; add
