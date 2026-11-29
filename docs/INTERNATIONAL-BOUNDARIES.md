@@ -165,8 +165,8 @@ six eligible countries, rapid panning and zooming, and worker eviction.
 ## Focused subdivisions (React globe)
 
 Settings > Rendering > Focused subdivisions is on by default. Turn it off to
-restore all-visible regional loading. The preference is stored locally;
-`?focused=0` temporarily selects all-visible mode. The camera center selects
+restore all-visible regional loading for the current page. The toggle and
+zoom thresholds reset on reload; `?focused=0` selects all-visible mode. The camera center selects
 one country at 3x (exit 2.7x); at 6x (exit 5.4x) the US state containing the
 center selects its counties. State boundaries remain for context. Neighboring
 countries' ADM1 and other states' county workers and quadtrees are excluded
