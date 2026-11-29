@@ -216,7 +216,8 @@ export function mountGlobe(root) {
   }
   const regional = createSharedRegionalLayers({
     prefetchSource: (url) => geometryCache.prefetch(url),
-    connectSource: (url, onError, cacheOnly) => geometryCache.connect(url, onError, cacheOnly),
+    connectSource: (url, onError, cacheOnly) =>
+      geometryCache.connect(url, onError, cacheOnly),
     configs: configs(),
     createWorker: () =>
       new Worker(new URL("./regional-worker.mjs", import.meta.url), {
@@ -720,13 +721,29 @@ export function mountGlobe(root) {
     },
   });
   function startupProgress(progress) {
-    const box = $("startup-progress"), bar = $("startup-progress-bar");
-    if (!progress) { box.hidden = true; return; }
+    const box = $("startup-progress"),
+      bar = $("startup-progress-bar");
+    if (!progress) {
+      box.hidden = true;
+      return;
+    }
     box.hidden = false;
-    const determinate = Number.isFinite(progress.completed) && Number.isFinite(progress.total) && progress.total > 0;
-    $("startup-progress-label").textContent = progress.stage + (determinate ? " · " + Math.min(progress.completed, progress.total) + " / " + progress.total : "…");
-    if (determinate) { bar.max = progress.total; bar.value = Math.min(progress.completed, progress.total); }
-    else bar.removeAttribute("value");
+    const determinate =
+      Number.isFinite(progress.completed) &&
+      Number.isFinite(progress.total) &&
+      progress.total > 0;
+    $("startup-progress-label").textContent =
+      progress.stage +
+      (determinate
+        ? " · " +
+          Math.min(progress.completed, progress.total) +
+          " / " +
+          progress.total
+        : "…");
+    if (determinate) {
+      bar.max = progress.total;
+      bar.value = Math.min(progress.completed, progress.total);
+    } else bar.removeAttribute("value");
   }
   function error(e) {
     startupProgress(null);
@@ -749,7 +766,7 @@ export function mountGlobe(root) {
     abort?.abort();
     abort = new AbortController();
     setStatus("Loading geometry…", "loading");
-    startupProgress({stage:"Loading geometry"});
+    startupProgress({ stage: "Loading geometry" });
     schedule();
     try {
       let source;
@@ -793,7 +810,7 @@ export function mountGlobe(root) {
         }),
       );
       client = current;
-      startupProgress({stage:"Preparing spherical geometry"});
+      startupProgress({ stage: "Preparing spherical geometry" });
       const result = await current.init(original, (progress) => {
         if (id === epoch && !disposed) startupProgress(progress);
       });
@@ -831,7 +848,7 @@ export function mountGlobe(root) {
           if ($("mode").value === "quadstream") error(e);
         },
       });
-      startupProgress({stage:"Reconstructing initial geometry"});
+      startupProgress({ stage: "Reconstructing initial geometry" });
       const mini = await current.query(MIN_AUTO_LEVEL);
       if (id !== epoch || disposed) return;
       minimapFrame = mini;

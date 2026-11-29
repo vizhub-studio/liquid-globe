@@ -12,9 +12,12 @@ import {
 } from "../dist/index.js";
 import { schematic } from "../examples/progressive/fixture.mjs";
 import { WorkerMapClient } from "../examples/progressive/client.mjs";
-const bundle = exportPartitions((await buildQuadstream(schematic, { maxLevel: 16 })), {
-  fileDepth: 2,
-});
+const bundle = exportPartitions(
+  await buildQuadstream(schematic, { maxLevel: 16 }),
+  {
+    fileDepth: 2,
+  },
+);
 const engine = (fetcher = fetchFromBundle(bundle), options = {}) =>
   new ProgressiveMap(
     new QuadstreamLoader(new QuadstreamSession(bundle.manifest), fetcher, {

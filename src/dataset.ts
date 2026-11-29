@@ -1,4 +1,9 @@
-import { runSync, runCooperative, type CooperativeOptions, type Work } from "./cooperative.js";
+import {
+  runSync,
+  runCooperative,
+  type CooperativeOptions,
+  type Work,
+} from "./cooperative.js";
 import { assertBounds } from "./geometry.js";
 import { buildPlanarTopologySteps } from "./topology.js";
 import { buildSparseQuadtreeSteps } from "./quadtree.js";
@@ -18,11 +23,22 @@ interface PreparedPlanar {
   quadtree: SparseQuadtree;
   arcTrees: BlgTree[];
 }
-function* preparePlanar(input: FeatureCollection, maxLevel: number): Work<PreparedPlanar> {
+function* preparePlanar(
+  input: FeatureCollection,
+  maxLevel: number,
+): Work<PreparedPlanar> {
   yield { stage: "Construct topology" };
   const topology = yield* buildPlanarTopologySteps(input);
-  const quadtree = yield* buildSparseQuadtreeSteps(topology.vertices, topology.bounds, maxLevel);
-  const arcTrees = yield* buildArcTreeSteps(topology.arcs, quadtree.levelByVertexId, topology.vertices.map((v) => v.critical));
+  const quadtree = yield* buildSparseQuadtreeSteps(
+    topology.vertices,
+    topology.bounds,
+    maxLevel,
+  );
+  const arcTrees = yield* buildArcTreeSteps(
+    topology.arcs,
+    quadtree.levelByVertexId,
+    topology.vertices.map((v) => v.critical),
+  );
   return { topology, quadtree, arcTrees };
 }
 
@@ -45,13 +61,22 @@ export class QuadstreamDataset {
       this.topology.features.map((f, i) => ({ bounds: f.bounds, value: i })),
     );
   }
-  static async create(input: FeatureCollection, options: { maxLevel?: number } & CooperativeOptions = {}): Promise<QuadstreamDataset> {
-    const prepared = await runCooperative(preparePlanar(input, options.maxLevel ?? 20), options);
+  static async create(
+    input: FeatureCollection,
+    options: { maxLevel?: number } & CooperativeOptions = {},
+  ): Promise<QuadstreamDataset> {
+    const prepared = await runCooperative(
+      preparePlanar(input, options.maxLevel ?? 20),
+      options,
+    );
     options.signal?.throwIfAborted();
     return new QuadstreamDataset(input, options, prepared);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
-  static createSync(input: FeatureCollection, options?: { maxLevel?: number }): QuadstreamDataset {
+  static createSync(
+    input: FeatureCollection,
+    options?: { maxLevel?: number },
+  ): QuadstreamDataset {
     return new QuadstreamDataset(input, options);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
@@ -81,8 +106,17 @@ export class QuadstreamDataset {
         // Viewport-independent decision: shared boundaries must render consistently
         // even when two viewports select different subsets of features.
         for (const f of this.topology.features) {
-          const result = yield* reconstructFeatureSteps(f, this.topology.arcs, this.arcTrees, level, coords);
-          if (!result.valid) { globallyInvalid = true; break; }
+          const result = yield* reconstructFeatureSteps(
+            f,
+            this.topology.arcs,
+            this.arcTrees,
+            level,
+            coords,
+          );
+          if (!result.valid) {
+            globallyInvalid = true;
+            break;
+          }
         }
         this.validityCache.set(level, !globallyInvalid);
       }
@@ -119,6 +153,9 @@ export function buildQuadstreamSync(
 }
 
 /** Cooperative construction using the same topology and priority algorithms. */
-export async function buildQuadstream(input: FeatureCollection, options: {maxLevel?: number} & CooperativeOptions = {}): Promise<QuadstreamDataset> {
+export async function buildQuadstream(
+  input: FeatureCollection,
+  options: { maxLevel?: number } & CooperativeOptions = {},
+): Promise<QuadstreamDataset> {
   return QuadstreamDataset.create(input, options);
 }

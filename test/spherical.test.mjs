@@ -356,9 +356,9 @@ test("spherical full detail preserves source ring direction, ID and metadata", a
     feature(polygon(pole), "north", null),
   );
   const snapshot = structuredClone(input);
-  const d = (await buildSphericalQuadstream(input));
+  const d = await buildSphericalQuadstream(input);
   assert.equal(d.coordinateMode, "spherical-d3");
-  const q = (await d.query());
+  const q = await d.query();
   assert.equal(q.usedFallback, false);
   assert.equal(q.geojson.features[0].id, 7);
   assert.deepEqual(q.geojson.features[0].properties, { name: "seam" });
@@ -371,12 +371,12 @@ test("spherical full detail preserves source ring direction, ID and metadata", a
   assert.deepEqual(input, snapshot);
 });
 test("seam aliases intern one shared vertex and reverse-directed shared arcs", async () => {
-  const d = (await buildSphericalQuadstream(
+  const d = await buildSphericalQuadstream(
     fc(
       feature(line([170, 0], [180, 0], [-170, 0]), "east"),
       feature(line([-170, 0], [-180, 0], [170, 0]), "west"),
     ),
-  ));
+  );
   assert.equal(d.topology.vertices.length, 3);
   assert.equal(d.topology.arcs.length, 1);
   assert.equal(
@@ -408,9 +408,9 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
     [0, 0],
     [-10, 0],
   ];
-  const d = (await buildSphericalQuadstream(
+  const d = await buildSphericalQuadstream(
     fc(feature(polygon(east), "east"), feature(polygon(west), "west")),
-  ));
+  );
   const trees = d.arcTrees;
   for (const tree of trees) {
     assertBlgInvariants(tree);
@@ -440,13 +440,13 @@ test("shared polygon boundaries remain identical at every level and BLG selectio
   }
 });
 test("preprocessing retains vertices needed for valid coarse spherical geometry", async () => {
-  const d = (await buildSphericalQuadstream(
+  const d = await buildSphericalQuadstream(
     fc(
       feature(line([0, 0], [90, 0], [180, 0]), "long"),
       feature(line([90, -10], [90, 10]), "critical"),
     ),
-  ));
-  const coarse = (await d.query({ level: 0 }));
+  );
+  const coarse = await d.query({ level: 0 });
   assert.equal(coarse.usedFallback, false);
   assert.equal(coarse.valid, true);
   assert.equal(coarse.promotedArcs, 0);
@@ -461,7 +461,7 @@ test("preprocessing retains vertices needed for valid coarse spherical geometry"
   assert.equal((await d.query()).usedFallback, false);
 });
 test("multipolygon and multiline retain structure at every level", async () => {
-  const d = (await buildSphericalQuadstream(
+  const d = await buildSphericalQuadstream(
     fc(
       feature(
         { type: "MultiPolygon", coordinates: [[shell, hole], [dateline]] },
@@ -484,9 +484,9 @@ test("multipolygon and multiline retain structure at every level", async () => {
         "l",
       ),
     ),
-  ));
+  );
   for (let l = 0; l < d.priorities.maxLevel; l++) {
-    const result = (await d.query({ level: l })),
+    const result = await d.query({ level: l }),
       [p, m] = result.geojson.features;
     assert.equal(p.geometry.coordinates.length, 2);
     assert.equal(p.geometry.coordinates[0].length, 2);
@@ -497,16 +497,17 @@ test("multipolygon and multiline retain structure at every level", async () => {
   }
 });
 test("unsupported bounds and disabled validation fail closed", async () => {
-  const d = (await buildSphericalQuadstream(fc(feature(polygon(shell)))));
+  const d = await buildSphericalQuadstream(fc(feature(polygon(shell))));
   for (const opts of [
     { bounds: [0, 0, 1, 1] },
     { validate: false },
     { level: -1 },
     { level: 20 },
   ])
-    await assert.rejects(async () => (await d.query(opts)));
-  await assert.rejects(async () =>
-    (await buildSphericalQuadstream(fc(feature(line([0, 0], [180, 0]))))),
+    await assert.rejects(async () => await d.query(opts));
+  await assert.rejects(
+    async () =>
+      await buildSphericalQuadstream(fc(feature(line([0, 0], [180, 0])))),
   );
 });
 test("named transformed TopoJSON object, signed arcs, metadata and seam canonicalization", async () => {
@@ -553,7 +554,7 @@ test("named transformed TopoJSON object, signed arcs, metadata and seam canonica
 });
 test("planar defaults, unrestricted coordinates and v1 partition roundtrip unchanged", async () => {
   const input = fc(feature(line([1000, 1000], [1100, 1050], [1200, 1000])));
-  const d = (await buildQuadstream(input));
+  const d = await buildQuadstream(input);
   const { manifest, partitions } = exportPartitions(d);
   assert.equal(manifest.version, 1);
   const session = new QuadstreamSession(manifest);
@@ -562,7 +563,7 @@ test("planar defaults, unrestricted coordinates and v1 partition roundtrip uncha
     (await session.query({ level: manifest.maxLevel - 1 })).geojson,
     (await d.query()).geojson,
   );
-  await assert.rejects(async () => (await buildSphericalQuadstream(input)));
+  await assert.rejects(async () => await buildSphericalQuadstream(input));
   const t = {
     type: "Topology",
     arcs: [

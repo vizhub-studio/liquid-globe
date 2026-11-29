@@ -148,7 +148,9 @@ async function main() {
         "file-depth",
       );
     const bundle = exportPartitions(
-      await buildQuadstream(asSource(json(await read(input))), { maxLevel: level }),
+      await buildQuadstream(asSource(json(await read(input))), {
+        maxLevel: level,
+      }),
       { fileDepth: depth },
     );
     validateManifest(bundle.manifest);

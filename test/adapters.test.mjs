@@ -353,13 +353,13 @@ test("seeded line round trips preserve reverse direction and metadata", async ()
   }
 });
 const bundle = exportPartitions(
-  (await buildQuadstream(fc(feature("Polygon", [outer, hole], "p")))),
+  await buildQuadstream(fc(feature("Polygon", [outer, hole], "p"))),
 );
 test("v1 manifest accepts generated JSON and progressive reconstruction converges", async () => {
   const m = validateManifest(JSON.parse(JSON.stringify(bundle.manifest)));
   const s = new QuadstreamSession(m);
   for (const [k, v] of [...bundle.partitions].reverse()) s.load(k, v);
-  const result = (await s.query({ level: m.maxLevel - 1 }));
+  const result = await s.query({ level: m.maxLevel - 1 });
   assert.equal(result.complete, true);
   compare(result.geojson, fc(feature("Polygon", [outer, hole], "p")));
 });

@@ -299,7 +299,8 @@ The canonical build and query methods accept `CooperativeOptions` alongside thei
 const controller = new AbortController();
 const dataset = await buildQuadstream(source, {
   signal: controller.signal,
-  onProgress: ({ stage, completed, total }) => console.log(stage, completed, total),
+  onProgress: ({ stage, completed, total }) =>
+    console.log(stage, completed, total),
   sliceMs: 4,
 });
 const frame = await dataset.query({ level: 5, signal: controller.signal });

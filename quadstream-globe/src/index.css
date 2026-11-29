@@ -234,6 +234,15 @@ main {
   text-align: center;
   pointer-events: none;
 }
-#startup-progress[hidden] { display: none; }
-#startup-progress label, #startup-progress progress { display: block; width: 100%; }
-#startup-progress progress { margin-top: 6px; accent-color: #93c5fd; }
+#startup-progress[hidden] {
+  display: none;
+}
+#startup-progress label,
+#startup-progress progress {
+  display: block;
+  width: 100%;
+}
+#startup-progress progress {
+  margin-top: 6px;
+  accent-color: #93c5fd;
+}

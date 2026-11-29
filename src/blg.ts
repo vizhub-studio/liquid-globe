@@ -25,7 +25,10 @@ export function buildBlgTree(
 ): BlgTree {
   return runSync(buildBlgTreeSteps(levels, randomValues));
 }
-export function* buildBlgTreeSteps(levels: readonly number[], randomValues?: readonly number[]): Work<BlgTree> {
+export function* buildBlgTreeSteps(
+  levels: readonly number[],
+  randomValues?: readonly number[],
+): Work<BlgTree> {
   if (randomValues && randomValues.length !== levels.length)
     throw new Error("BLG random values must match priorities");
   const stack: BlgNode[] = [];
@@ -54,7 +57,10 @@ export function* buildBlgTreeSteps(levels: readonly number[], randomValues?: rea
 export function selectBlgPositions(tree: BlgTree, maxLevel: number): number[] {
   return runSync(selectBlgPositionSteps(tree, maxLevel));
 }
-export function* selectBlgPositionSteps(tree: BlgTree, maxLevel: number): Work<number[]> {
+export function* selectBlgPositionSteps(
+  tree: BlgTree,
+  maxLevel: number,
+): Work<number[]> {
   if (!Number.isFinite(maxLevel) && maxLevel !== Infinity)
     throw new Error("Invalid selection level");
   if (maxLevel < 0) throw new Error("Invalid selection level");
@@ -65,7 +71,8 @@ export function* selectBlgPositionSteps(tree: BlgTree, maxLevel: number): Work<n
     traversalLevel = fraction === 0 ? wholeLevel : partialLevel;
   const selected: number[] = [],
     stack: BlgNode[] = [];
-  let current = tree.root, steps = 0;
+  let current = tree.root,
+    steps = 0;
   while (current || stack.length) {
     while (current && current.level <= traversalLevel) {
       if (++steps % 512 === 0) yield undefined;

@@ -10,7 +10,10 @@ export class GlobeWorkerClient {
     this.message = ({ data }) => {
       const p = this.pending.get(data.id);
       if (!p) return;
-      if (data.type === "progress") { p.onProgress?.(data.progress); return; }
+      if (data.type === "progress") {
+        p.onProgress?.(data.progress);
+        return;
+      }
       this.pending.delete(data.id);
       if (data.superseded)
         p.reject(new DOMException("Superseded", "AbortError"));

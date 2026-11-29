@@ -41,7 +41,9 @@ async function drain() {
       if (m.type === "init")
         await respond(m, async () => {
           const original = decodeCountries(m.source, self.topojson);
-          engine = await createGlobeGeometryAsync(original, self.d3, { yieldTurn });
+          engine = await createGlobeGeometryAsync(original, self.d3, {
+            yieldTurn,
+          });
           return {
             original,
             quadtree: engine.quadtree,

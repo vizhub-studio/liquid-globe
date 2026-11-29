@@ -38,7 +38,11 @@ export function buildSparseQuadtree(
 ): SparseQuadtree {
   return runSync(buildSparseQuadtreeSteps(vertices, bounds, maxLevel));
 }
-export function* buildSparseQuadtreeSteps(vertices: readonly Vertex[], bounds: Bounds, maxLevel = 20): Work<SparseQuadtree> {
+export function* buildSparseQuadtreeSteps(
+  vertices: readonly Vertex[],
+  bounds: Bounds,
+  maxLevel = 20,
+): Work<SparseQuadtree> {
   assertBounds(bounds);
   if (!Number.isInteger(maxLevel) || maxLevel < 1 || maxLevel > 26)
     throw new Error("maxLevel must be 1..26");
@@ -54,7 +58,12 @@ export function* buildSparseQuadtreeSteps(vertices: readonly Vertex[], bounds: B
     levelByVertexId: number[] = [];
   let processed = 0;
   for (const v of sorted) {
-    if (processed % 512 === 0) yield { stage: "Planar priorities", completed: processed, total: sorted.length };
+    if (processed % 512 === 0)
+      yield {
+        stage: "Planar priorities",
+        completed: processed,
+        total: sorted.length,
+      };
     processed++;
     let inserted = false;
     for (let level = 0; level < maxLevel; level++) {

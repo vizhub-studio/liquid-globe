@@ -65,9 +65,10 @@ export function createSourceClient(
       const { port1, port2 } = new MessageChannel();
       regional.set(requestId, onError);
       try {
-        worker.postMessage({ id: requestId, url, baseUrl, port: port1, cacheOnly }, [
-          port1,
-        ]);
+        worker.postMessage(
+          { id: requestId, url, baseUrl, port: port1, cacheOnly },
+          [port1],
+        );
       } catch (error) {
         regional.delete(requestId);
         port1.close();

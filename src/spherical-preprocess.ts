@@ -33,7 +33,9 @@ export function buildTopologySafeArcTrees(
   nominalActivation: readonly number[],
   signatures: readonly SphericalPolygonSignature[][],
 ): PreparedArcTrees {
-  return runSync(buildTopologySafeArcTreeSteps(topology, nominalActivation, signatures));
+  return runSync(
+    buildTopologySafeArcTreeSteps(topology, nominalActivation, signatures),
+  );
 }
 export function* buildTopologySafeArcTreeSteps(
   topology: Topology,
@@ -51,7 +53,12 @@ export function* buildTopologySafeArcTreeSteps(
   const groups: ValidationGroup[] = [];
   const owners = Array.from({ length: vertices.length }, (): number[] => []);
   for (let fi = 0; fi < features.length; fi++) {
-    if (fi % 32 === 0) yield { stage: "Validation groups", completed: fi, total: features.length };
+    if (fi % 32 === 0)
+      yield {
+        stage: "Validation groups",
+        completed: fi,
+        total: features.length,
+      };
     const feature = features[fi]!;
     const paths = feature.paths.map((path) => {
       const ids: number[] = [];
@@ -132,7 +139,11 @@ export function* buildTopologySafeArcTreeSteps(
   // when a local batch needs bisection. Group owners are shared across arcs.
   let completed = 0;
   for (const tick of [...batches.keys()].sort((a, b) => b - a)) {
-    yield { stage: "Validate simplification", completed: completed++, total: batches.size };
+    yield {
+      stage: "Validate simplification",
+      completed: completed++,
+      total: batches.size,
+    };
     const batch = batches.get(tick)!;
     const parent = new Map<number, number>(batch.map((id) => [id, id]));
     const firstByGroup = new Map<number, number>();
@@ -167,8 +178,18 @@ export function* buildTopologySafeArcTreeSteps(
   );
   const trees: BlgTree[] = [];
   for (const arc of arcs) {
-    if (trees.length % 128 === 0) yield { stage: "Build BLG trees", completed: trees.length, total: arcs.length };
-    trees.push(yield* buildBlgTreeSteps(arc.vertexIds.map((id) => levels[id]!), arc.vertexIds.map((id) => random[id]!)));
+    if (trees.length % 128 === 0)
+      yield {
+        stage: "Build BLG trees",
+        completed: trees.length,
+        total: arcs.length,
+      };
+    trees.push(
+      yield* buildBlgTreeSteps(
+        arc.vertexIds.map((id) => levels[id]!),
+        arc.vertexIds.map((id) => random[id]!),
+      ),
+    );
   }
   return { trees, activationLevels, retainedVertices };
 }

@@ -43,14 +43,19 @@ async function drain() {
       if (m.type === "init")
         await respond(m, async () => {
           const original = decodeCountries(m.source, topojson);
-          let lastStage, lastProgress = -Infinity;
-          engine = await createGlobeGeometryAsync(original, d3, { yieldTurn, onProgress: (progress) => {
-            const now = performance.now();
-            if (progress.stage !== lastStage || now-lastProgress >= 80) {
-              lastStage=progress.stage; lastProgress=now;
-              self.postMessage({id:m.id,type:"progress",progress});
-            }
-          }});
+          let lastStage,
+            lastProgress = -Infinity;
+          engine = await createGlobeGeometryAsync(original, d3, {
+            yieldTurn,
+            onProgress: (progress) => {
+              const now = performance.now();
+              if (progress.stage !== lastStage || now - lastProgress >= 80) {
+                lastStage = progress.stage;
+                lastProgress = now;
+                self.postMessage({ id: m.id, type: "progress", progress });
+              }
+            },
+          });
           return {
             original,
             quadtree: engine.quadtree,

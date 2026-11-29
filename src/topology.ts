@@ -30,7 +30,9 @@ interface PendingFeature {
 export function buildTopology(input: FeatureCollection): Topology {
   return runSync(buildPlanarTopologySteps(input));
 }
-export function* buildPlanarTopologySteps(input: FeatureCollection): Work<Topology> {
+export function* buildPlanarTopologySteps(
+  input: FeatureCollection,
+): Work<Topology> {
   return yield* buildTopologySteps(input, {
     position: assertPosition,
     ring: simpleClosedRing,
@@ -50,7 +52,10 @@ export function buildTopologyWithPolicy(
 ): Topology {
   return runSync(buildTopologySteps(input, policy));
 }
-export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPolicy): Work<Topology> {
+export function* buildTopologySteps(
+  input: FeatureCollection,
+  policy: TopologyPolicy,
+): Work<Topology> {
   if (
     !input ||
     input.type !== "FeatureCollection" ||
@@ -76,7 +81,12 @@ export function* buildTopologySteps(input: FeatureCollection, policy: TopologyPo
     return id;
   }
   for (let f = 0; f < input.features.length; f++) {
-    if (f % 32 === 0) yield { stage: "Topology features", completed: f, total: input.features.length };
+    if (f % 32 === 0)
+      yield {
+        stage: "Topology features",
+        completed: f,
+        total: input.features.length,
+      };
     const feature = input.features[f]!;
     if (
       !feature ||

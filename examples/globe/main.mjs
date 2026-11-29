@@ -18,10 +18,7 @@ import { createMinimapRenderer } from "./minimap.mjs";
 import { GlobeWorkerClient } from "./client.mjs";
 import { fixture } from "./fixture.mjs";
 import { createSourceClient } from "./source-client.mjs";
-import {
-  regionalConfig,
-  loadRegionalCatalog,
-} from "./regional.mjs";
+import { regionalConfig, loadRegionalCatalog } from "./regional.mjs";
 import { createSharedRegionalLayers } from "./shared-regional.mjs";
 const $ = (id) => document.getElementById(id),
   canvas = $("globe"),
@@ -110,7 +107,8 @@ const geometryCache = createSourceClient(
 );
 const regional = createSharedRegionalLayers({
   prefetchSource: (url) => geometryCache.prefetch(url),
-  connectSource: (url, onError, cacheOnly) => geometryCache.connect(url, onError, cacheOnly),
+  connectSource: (url, onError, cacheOnly) =>
+    geometryCache.connect(url, onError, cacheOnly),
   configs: regionalConfig({
     counties: new URLSearchParams(location.search).get("counties") !== "0",
   }),

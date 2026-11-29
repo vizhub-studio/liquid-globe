@@ -9,7 +9,8 @@ import {
 } from "../../dist/index.js";
 import { schematic } from "./fixture.mjs";
 let engine,
-  generation = 0, initController;
+  generation = 0,
+  initController;
 self.onmessage = async ({ data }) => {
   const { type, id } = data;
   if (type === "cancel") {
@@ -33,7 +34,10 @@ self.onmessage = async ({ data }) => {
             ? importTopoJSON(data.source)
             : importGeoJSON(data.source);
       const bundle = exportPartitions(
-        await buildQuadstream(input, { maxLevel: 16, signal: controller.signal }),
+        await buildQuadstream(input, {
+          maxLevel: 16,
+          signal: controller.signal,
+        }),
         { fileDepth: 2 },
       );
       if (token !== generation) return;
@@ -67,7 +71,8 @@ self.onmessage = async ({ data }) => {
         partitions: bundle.partitions.size,
       });
     } catch (error) {
-      if (token === generation) self.postMessage({ type: "error", id, message: error.message });
+      if (token === generation)
+        self.postMessage({ type: "error", id, message: error.message });
     } finally {
       if (initController === controller) initController = undefined;
     }

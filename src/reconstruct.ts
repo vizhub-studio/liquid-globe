@@ -38,16 +38,27 @@ export function buildArcTrees(
 ): BlgTree[] {
   return runSync(buildArcTreeSteps(arcs, levels, critical));
 }
-export function* buildArcTreeSteps(arcs: readonly Arc[], levels: readonly number[], critical: readonly boolean[] = []): Work<BlgTree[]> {
+export function* buildArcTreeSteps(
+  arcs: readonly Arc[],
+  levels: readonly number[],
+  critical: readonly boolean[] = [],
+): Work<BlgTree[]> {
   const trees: BlgTree[] = [];
   for (const arc of arcs) {
-    if (trees.length % 128 === 0) yield { stage: "Build BLG trees", completed: trees.length, total: arcs.length };
-    trees.push(yield* buildBlgTreeSteps(
-      arc.vertexIds.map((id, i) =>
-        i === 0 || i === arc.vertexIds.length - 1 ? 0 : levels[id]!,
+    if (trees.length % 128 === 0)
+      yield {
+        stage: "Build BLG trees",
+        completed: trees.length,
+        total: arcs.length,
+      };
+    trees.push(
+      yield* buildBlgTreeSteps(
+        arc.vertexIds.map((id, i) =>
+          i === 0 || i === arc.vertexIds.length - 1 ? 0 : levels[id]!,
+        ),
+        arc.vertexIds.map((id) => (critical[id] ? 1 : stableBlgRandom(id))),
       ),
-      arc.vertexIds.map((id) => (critical[id] ? 1 : stableBlgRandom(id))),
-    ));
+    );
   }
   return trees;
 }
@@ -80,12 +91,26 @@ export function reconstructFeature(
   planarValidity = true,
   options: ReconstructOptions = {},
 ): ReconstructionResult {
-  return runSync(reconstructFeatureSteps(f, arcs, trees, level, lookup, planarValidity, options));
+  return runSync(
+    reconstructFeatureSteps(
+      f,
+      arcs,
+      trees,
+      level,
+      lookup,
+      planarValidity,
+      options,
+    ),
+  );
 }
 export function* reconstructFeatureSteps(
-  f: TopologyFeature, arcs: readonly Arc[], trees: readonly BlgTree[],
-  level: number | ((arcId: number) => number), lookup: CoordinateLookup,
-  planarValidity = true, options: ReconstructOptions = {},
+  f: TopologyFeature,
+  arcs: readonly Arc[],
+  trees: readonly BlgTree[],
+  level: number | ((arcId: number) => number),
+  lookup: CoordinateLookup,
+  planarValidity = true,
+  options: ReconstructOptions = {},
 ): Work<ReconstructionResult> {
   let missing = false,
     selectedVertices = 0;
