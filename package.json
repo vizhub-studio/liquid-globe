@@ -1,7 +1,7 @@
 {
   "name": "@vizhub/quadstream",
-  "version": "1.0.0",
-  "description": "Deterministic, topology-aware progressive geographic geometry engine",
+  "version": "1.1.0",
+  "description": "Renamed to Liquid Globe (liquid-globe on npm).",
   "type": "module",
   "sideEffects": false,
   "engines": {

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- Final notice release of `@vizhub/quadstream`: the project has been renamed to
+  [Liquid Globe](https://www.npmjs.com/package/liquid-globe).
+- Future development and releases will use the unscoped `liquid-globe` package.
+- Existing library and CLI functionality are unchanged. The old package will be
+  deprecated, not unpublished.
+
 ## 0.1.0 (unreleased)
 
 First planned experimental npm release of the modern Quadstream library.
