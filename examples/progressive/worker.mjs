@@ -58,10 +58,14 @@ self.onmessage = async ({ data }) => {
           signal.addEventListener("abort", cancel, { once: true });
         });
       engine = new ProgressiveMap(
-        new LiquidGlobeLoader(new LiquidGlobeSession(bundle.manifest), fetcher, {
-          concurrency: 4,
-          cacheBytes: 1024 * 1024,
-        }),
+        new LiquidGlobeLoader(
+          new LiquidGlobeSession(bundle.manifest),
+          fetcher,
+          {
+            concurrency: 4,
+            cacheBytes: 1024 * 1024,
+          },
+        ),
       );
       self.postMessage({
         type: "ready",

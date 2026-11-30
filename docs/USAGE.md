@@ -114,15 +114,15 @@ for input restrictions, bounds, exit codes and static staging.
 
 ## Public API guide
 
-| API                                                                                 | Purpose                                                          |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| API                                                                                   | Purpose                                                          |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `buildLiquidGlobe`, `LiquidGlobeDataset`                                              | Build planar multiresolution geometry and query by detail/bounds |
 | `buildSphericalLiquidGlobe`, `SphericalLiquidGlobeDataset`, `importSphericalTopoJSON` | In-memory D3-style geographic reconstruction                     |
-| `importGeoJSON`, `exportGeoJSON`, `importTopoJSON`, `exportTopoJSON`                | Planar geographic interchange                                    |
-| `exportPartitions`, `validateManifest`, `MANIFEST_VERSION`                          | Versioned planar artifacts                                       |
+| `importGeoJSON`, `exportGeoJSON`, `importTopoJSON`, `exportTopoJSON`                  | Planar geographic interchange                                    |
+| `exportPartitions`, `validateManifest`, `MANIFEST_VERSION`                            | Versioned planar artifacts                                       |
 | `LiquidGlobeSession`, `LiquidGlobeLoader`, `fetchFromBundle`                          | Partial reconstruction and injected async delivery               |
-| `ProgressiveMap`, `attachMapLibre`, `mapLibreBounds`                                | Renderer-independent orchestration and MapLibre integration      |
-| `buildTopology`, `buildSparseQuadtree`, `buildBlgTree`, `createSpatialIndex`        | Lower-level algorithm building blocks                            |
+| `ProgressiveMap`, `attachMapLibre`, `mapLibreBounds`                                  | Renderer-independent orchestration and MapLibre integration      |
+| `buildTopology`, `buildSparseQuadtree`, `buildBlgTree`, `createSpatialIndex`          | Lower-level algorithm building blocks                            |
 
 See the [export list](https://github.com/vizhub-studio/liquid-globe/blob/main/src/index.ts)
 and included TypeScript declarations for complete signatures and utilities.

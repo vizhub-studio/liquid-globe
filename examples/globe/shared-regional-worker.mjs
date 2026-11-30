@@ -1,4 +1,7 @@
-import { buildSphericalLiquidGlobe, canonicalLonLat } from "../../dist/index.js";
+import {
+  buildSphericalLiquidGlobe,
+  canonicalLonLat,
+} from "../../dist/index.js";
 import { internalBoundaryMeshAsync } from "./regional-geometry.mjs";
 import { geoPacksObject } from "./geopacks.mjs";
 import { createRegionalFrameCache, MiB } from "./geometry-cache.mjs";
