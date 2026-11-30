@@ -2,7 +2,7 @@
 
 **Progressive, topology-aware, multiresolution geometry for the web.**
 
-[Live globe demo](https://vizhub-studio.github.io/liquid-globe/) · [npm package](https://www.npmjs.com/package/liquid-globe)
+[Live globe demo](https://vizhub-studio.github.io/liquid-globe/) · [VizHub Canvas Globe Demo](https://vizhub.com/curran/liquid-globe-test) · [npm package](https://www.npmjs.com/package/liquid-globe)
 
 <img width="981" height="964" alt="Interactive Liquid Globe visualization" src="https://github.com/user-attachments/assets/1b54d21a-ea13-4cdf-b88c-6048b3e009dc" />
 
