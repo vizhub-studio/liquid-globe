@@ -20,6 +20,33 @@ Node.js 20+ for the library.
 npm install liquid-globe
 ```
 
+### Browser / CDN (UMD)
+
+A UMD bundle exposes every export on a `LiquidGlobe` global:
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/liquid-globe@0.1.1/dist/liquid-globe.umd.min.js"></script>
+<script>
+  const { buildSphericalLiquidGlobe } = LiquidGlobe;
+</script>
+```
+
+In VizHub, declare it in `package.json`:
+
+```json
+{
+  "dependencies": { "liquid-globe": "0.1.1" },
+  "vizhub": {
+    "libraries": {
+      "liquid-globe": {
+        "global": "LiquidGlobe",
+        "path": "/dist/liquid-globe.umd.min.js"
+      }
+    }
+  }
+}
+```
+
 ## Quick start: planar geometry
 
 ```js

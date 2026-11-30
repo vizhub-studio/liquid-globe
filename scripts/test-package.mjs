@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createContext, runInContext } from "node:vm";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const temp = mkdtempSync(join(tmpdir(), "liquid-globe-package-"));
@@ -31,13 +32,15 @@ try {
     "CHANGELOG.md",
     "dist/index.js",
     "dist/index.d.ts",
+    "dist/liquid-globe.umd.js",
+    "dist/liquid-globe.umd.min.js",
     "bin/liquid-globe.mjs",
   ]) {
     assert(paths.includes(required), "missing packed file: " + required);
   }
   for (const path of paths) {
     assert(
-      /^(package\.json|README\.md|LICENSE|CHANGELOG\.md|bin\/liquid-globe\.mjs|dist\/[\w.-]+\.(js|d\.ts))$/.test(
+      /^(package\.json|README\.md|LICENSE|CHANGELOG\.md|bin\/liquid-globe\.mjs|dist\/[\w.-]+\.(js|d\.ts)|dist\/liquid-globe\.umd(\.min)?\.js\.map)$/.test(
         path,
       ),
       "unexpected packed file: " + path,
@@ -69,7 +72,9 @@ try {
   );
   assert.equal(installed.name, "liquid-globe");
   assert.equal(installed.version, sourcePackage.version);
-  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
+  const lock = JSON.parse(
+    readFileSync(join(root, "package-lock.json"), "utf8"),
+  );
   assert.equal(lock.name, installed.name);
   assert.equal(lock.version, installed.version);
   assert.equal(lock.packages[""].name, installed.name);
@@ -82,6 +87,57 @@ try {
   assert.match(readme, /npm install liquid-globe/);
   assert.doesNotMatch(readme, /This package is no longer maintained/);
   assert.equal(Object.keys(installed.dependencies ?? {}).length, 0);
+
+  // UMD bundles: evaluate as classic scripts in a bare context (no module
+  // system, no Node APIs) and check the `LiquidGlobe` global works.
+  for (const file of ["liquid-globe.umd.js", "liquid-globe.umd.min.js"]) {
+    const code = readFileSync(
+      join(temp, "node_modules/liquid-globe/dist", file),
+      "utf8",
+    );
+    assert.match(code, new RegExp(`liquid-globe v${installed.version} `));
+    const context = createContext({
+      console,
+      performance,
+      setTimeout,
+      clearTimeout,
+    });
+    runInContext(code, context, { filename: file });
+    const { LiquidGlobe } = context;
+    assert.equal(typeof LiquidGlobe?.buildLiquidGlobe, "function", file);
+    assert.equal(
+      typeof LiquidGlobe?.buildSphericalLiquidGlobe,
+      "function",
+      file,
+    );
+    const square = {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          id: "square",
+          properties: {},
+          geometry: {
+            type: "Polygon",
+            coordinates: [
+              [
+                [-2, -2],
+                [-2, 2],
+                [2, 2],
+                [2, -2],
+                [-2, -2],
+              ],
+            ],
+          },
+        },
+      ],
+    };
+    const dataset = await LiquidGlobe.buildSphericalLiquidGlobe(square, {
+      maxLevel: 8,
+    });
+    const result = await dataset.query({ level: 7 });
+    assert.equal(result.geojson.features.length, 1, file);
+  }
 
   writeFileSync(
     join(temp, "consumer.ts"),
@@ -145,7 +201,7 @@ if (filterSphericalFeatures(polygon, window).features.length !== 1 ||
     /liquid-globe build/,
   );
   console.log(
-    "Packed package: contents, MIT metadata, ESM, TypeScript, planar/progressive/spherical queries and installed CLI verified.",
+    "Packed package: contents, MIT metadata, ESM, UMD, TypeScript, planar/progressive/spherical queries and installed CLI verified.",
   );
 } finally {
   rmSync(temp, { recursive: true, force: true });

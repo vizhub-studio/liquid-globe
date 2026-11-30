@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Add UMD browser bundles, `dist/liquid-globe.umd.js` and
+  `dist/liquid-globe.umd.min.js` (with source maps), exposing a `LiquidGlobe`
+  global for `<script>` tags, CDNs and VizHub. The ESM entry is unchanged.
+- `unpkg` / `jsdelivr` fields and a `liquid-globe/umd` export point at the
+  minified bundle.
+
 ## Unreleased — Liquid Globe
 
 - Rename the npm package to `liquid-globe`, the CLI to `liquid-globe`, and public APIs to Liquid Globe names.
