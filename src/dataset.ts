@@ -42,7 +42,7 @@ function* preparePlanar(
   return { topology, quadtree, arcTrees };
 }
 
-export class QuadstreamDataset {
+export class LiquidGlobeDataset {
   readonly topology: Topology;
   readonly quadtree: SparseQuadtree;
   readonly arcTrees: readonly BlgTree[];
@@ -64,20 +64,20 @@ export class QuadstreamDataset {
   static async create(
     input: FeatureCollection,
     options: { maxLevel?: number } & CooperativeOptions = {},
-  ): Promise<QuadstreamDataset> {
+  ): Promise<LiquidGlobeDataset> {
     const prepared = await runCooperative(
       preparePlanar(input, options.maxLevel ?? 20),
       options,
     );
     options.signal?.throwIfAborted();
-    return new QuadstreamDataset(input, options, prepared);
+    return new LiquidGlobeDataset(input, options, prepared);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
   static createSync(
     input: FeatureCollection,
     options?: { maxLevel?: number },
-  ): QuadstreamDataset {
-    return new QuadstreamDataset(input, options);
+  ): LiquidGlobeDataset {
+    return new LiquidGlobeDataset(input, options);
   }
   /** @internal Synchronous reference for algorithm parity tests. */
   querySync(options: QueryOptions = {}): QueryResult {
@@ -145,17 +145,17 @@ export class QuadstreamDataset {
   }
 }
 /** @internal Synchronous reference for algorithm parity tests. */
-export function buildQuadstreamSync(
+export function buildLiquidGlobeSync(
   input: FeatureCollection,
   options?: { maxLevel?: number },
-): QuadstreamDataset {
-  return QuadstreamDataset.createSync(input, options);
+): LiquidGlobeDataset {
+  return LiquidGlobeDataset.createSync(input, options);
 }
 
 /** Cooperative construction using the same topology and priority algorithms. */
-export async function buildQuadstream(
+export async function buildLiquidGlobe(
   input: FeatureCollection,
   options: { maxLevel?: number } & CooperativeOptions = {},
-): Promise<QuadstreamDataset> {
-  return QuadstreamDataset.create(input, options);
+): Promise<LiquidGlobeDataset> {
+  return LiquidGlobeDataset.create(input, options);
 }

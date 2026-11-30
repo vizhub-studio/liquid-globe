@@ -4,7 +4,7 @@ Status: implementation scope; not implemented.
 
 ## Objective
 
-Make `quadstream-globe/` (React/Vite) the sole actively maintained globe application. Preserve the historical implementations in a single top-level `archive/` directory, outside active build, test, lint, format, serve and deployment paths. This is a standalone structural refactor based on main; no geometry or rendering behavior changes.
+Make `liquid-globe-app/` (React/Vite) the sole actively maintained globe application. Preserve the historical implementations in a single top-level `archive/` directory, outside active build, test, lint, format, serve and deployment paths. This is a standalone structural refactor based on main; no geometry or rendering behavior changes.
 
 ## Proposed layout
 

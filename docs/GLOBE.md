@@ -1,4 +1,4 @@
-# Quadstream globe demo
+# Liquid Globe globe demo
 
 From a checkout with Node 26:
 
@@ -35,7 +35,7 @@ installed packages; 50m is the default and 110m is optional. The old
 world-atlas 2.0.2 remains a regression fixture. Review dependency and dataset
 licenses/provenance before distributing a public standalone bundle. The core
 has no new runtime dependencies. The original-geometry mode uses the same
-source as the Quadstream mode. Local GeoJSON must use D3 spherical winding;
+source as the Liquid Globe mode. Local GeoJSON must use D3 spherical winding;
 TopoJSON must contain the named countries object.
 
 ## Smooth navigation and keyboard flight
@@ -115,7 +115,7 @@ Caps include Alaska, Hawaii and territories; they can overselect near edges.
 Thresholds are provisional, not measured screen-space error bounds.
 
 Each layer lazily loads unprojected 10m TopoJSON and builds a spherical
-Quadstream hierarchy from its TopoJSON boundary mesh in its own worker.
+Liquid Globe hierarchy from its TopoJSON boundary mesh in its own worker.
 US state lines include unshared exterior arcs, including Great Lakes shores;
 county lines include only shared intrastate arcs. Visionscarto supplies the
 base land polygons and international borders. The US state line overlay may
@@ -193,7 +193,7 @@ consecutive pinches, interruptions, orientation changes and rotation at zoom.
 
 ## View culling and clipping
 
-The renderer never changes the Quadstream query. After a frame is received,
+The renderer never changes the Liquid Globe query. After a frame is received,
 `clip.mjs` trims it to the visible cone per animation frame:
 
 1. Features whose bounding cap misses the view cone are dropped.
@@ -256,7 +256,7 @@ value (a hash of the global vertex ID, never `Math.random()`) is at least
 identical choices on both sides of a border. Critical vertices and arc
 endpoints are never thinned.
 
-Thinning is only a candidate. `SphericalQuadstreamDataset.query` validates each
+Thinning is only a candidate. `SphericalLiquidGlobeDataset.query` validates each
 feature and promotes every arc of an invalid feature to the next integer level
 until it is valid. Arcs are shared, so neighbours stay identical.
 `promotedArcs` reports how many arcs were promoted. Features that remain

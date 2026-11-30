@@ -9,8 +9,8 @@ const cdnOnly = process.env.VITE_GEOMETRY_CDN_ONLY === "1";
 const publicDir = resolve(
   root,
   cdnOnly
-    ? "quadstream-globe/node_modules/.cache/quadstream-public-cdn"
-    : "quadstream-globe/node_modules/.cache/quadstream-public",
+    ? "liquid-globe-app/node_modules/.cache/liquid-globe-public-cdn"
+    : "liquid-globe-app/node_modules/.cache/liquid-globe-public",
 );
 const data = resolve(publicDir, "globe-data");
 if (cdnOnly) {

@@ -2,9 +2,9 @@
 
 ## Goal and constraints
 
-Create a React + TypeScript + Vite version of the existing Quadstream globe demo, then add the city-label overlay from the VizHub reference. Preserve the existing demo's behavior and performance; the city labels are the intentional new feature. This is a plan, not authorization to replace the working demo.
+Create a React + TypeScript + Vite version of the existing Liquid Globe globe demo, then add the city-label overlay from the VizHub reference. Preserve the existing demo's behavior and performance; the city labels are the intentional new feature. This is a plan, not authorization to replace the working demo.
 
-Begin in `quadstream-globe/` with a self-contained package, lockfile, Vite configuration, HTML entry point, source, tests, and build output. Keep the existing root npm package, its exports, TypeScript build, CLI, development server, progressive map demo, globe demo, and existing CI workflows intact during parallel development. The React app may consume the local Quadstream package through an explicit development alias or a local package dependency with a documented build prerequisite; verify that its worker bundle resolves the same library code and that production bundles have no dev-server assumptions. Do not add React, D3, Vite, or RBush to the core library's runtime dependencies.
+Begin in `liquid-globe-app/` with a self-contained package, lockfile, Vite configuration, HTML entry point, source, tests, and build output. Keep the existing root npm package, its exports, TypeScript build, CLI, development server, progressive map demo, globe demo, and existing CI workflows intact during parallel development. The React app may consume the local Liquid Globe package through an explicit development alias or a local package dependency with a documented build prerequisite; verify that its worker bundle resolves the same library code and that production bundles have no dev-server assumptions. Do not add React, D3, Vite, or RBush to the core library's runtime dependencies.
 
 All implementation PRs target main independently, are small enough to review, and contain tests for their own behavior. The five core extraction PRs (#31–#35) have merged and are foundations for subsequent implementation. Reconcile the actual public APIs before implementation.
 
@@ -14,11 +14,11 @@ All implementation PRs target main independently, are small enough to review, an
 
 The inspected reference has React 19 application state and lifecycle in App.jsx, a main D3 rendering function in index.js, separate map.js, labels.js, projection.js, interaction.js, dataLoader.js, constants.js and JSON configuration. It uses a high-DPI Canvas for geography and an absolutely positioned, pointer-transparent SVG for labels. Favor this modular, function-oriented style, explicit state/configuration inputs, named exports, focused modules, and straightforward React composition. Avoid unnecessary abstractions or a UI framework beyond React.
 
-Do not copy the reference's per-state-update imperative rendering loop or its camera interaction behavior. Quadstream's existing frame scheduler and camera physics are authoritative. React owns lifecycle, controls, accessible markup, configuration, and coarse application state. Mutable camera state, projection, frame scheduling, and geometry caches remain outside React reconciliation; expose only appropriate snapshots to React. Use one imperative owner for each Canvas or SVG subtree, with stable refs and symmetric effect cleanup. Account for StrictMode mount/unmount/remount.
+Do not copy the reference's per-state-update imperative rendering loop or its camera interaction behavior. Liquid Globe's existing frame scheduler and camera physics are authoritative. React owns lifecycle, controls, accessible markup, configuration, and coarse application state. Mutable camera state, projection, frame scheduling, and geometry caches remain outside React reconciliation; expose only appropriate snapshots to React. Use one imperative owner for each Canvas or SVG subtree, with stable refs and symmetric effect cleanup. Account for StrictMode mount/unmount/remount.
 
 ## Proposed application layout
 
-- `quadstream-globe/package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json`, `index.html`
+- `liquid-globe-app/package.json`, `package-lock.json`, `vite.config.ts`, `tsconfig.json`, `index.html`
 - `src/main.tsx`, `App.tsx`, `components/Globe.tsx`, `Minimap.tsx`, `Controls.tsx`, `Diagnostics.tsx`, `CityLabels.tsx`
 - `src/hooks/`: explicit lifecycle adapters for camera, worker, frame scheduling, resizing and interaction
 - `src/globe/`: rendering and orchestration adapters; prefer existing tested library/demo modules over divergent copies

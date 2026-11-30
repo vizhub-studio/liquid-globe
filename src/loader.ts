@@ -1,4 +1,4 @@
-import { QuadstreamSession } from "./session.js";
+import { LiquidGlobeSession } from "./session.js";
 import type { QueryOptions, PartitionBundle } from "./types.js";
 
 export type PartitionFetcher = (
@@ -12,7 +12,7 @@ export interface LoaderOptions {
   cacheBytes?: number;
 }
 function abortError(): Error {
-  const e = new Error("Quadstream load aborted");
+  const e = new Error("Liquid Globe load aborted");
   e.name = "AbortError";
   return e;
 }
@@ -37,14 +37,14 @@ function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 /** Optional, transport-independent loader around a validated progressive session. */
-export class QuadstreamLoader {
+export class LiquidGlobeLoader {
   private readonly concurrency: number;
   private readonly cacheLimit: number;
   private readonly cache = new Map<string, Uint8Array>();
   private cachedBytes = 0;
   private latestRequest?: AbortController;
   constructor(
-    readonly session: QuadstreamSession,
+    readonly session: LiquidGlobeSession,
     private readonly fetchPartition: PartitionFetcher,
     options: LoaderOptions = {},
   ) {
@@ -127,7 +127,7 @@ export class QuadstreamLoader {
   /** Supersede the preceding latest-view request without clearing valid stored geometry. */
   async loadLatest(
     query: QueryOptions = {},
-  ): Promise<Awaited<ReturnType<QuadstreamSession["query"]>>> {
+  ): Promise<Awaited<ReturnType<LiquidGlobeSession["query"]>>> {
     this.latestRequest?.abort();
     const controller = new AbortController();
     this.latestRequest = controller;

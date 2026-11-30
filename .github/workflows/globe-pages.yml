@@ -16,7 +16,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
     env:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
-      GLOBE_BASE_PATH: /quadstream/
+      GLOBE_BASE_PATH: ${{ vars.GLOBE_BASE_PATH || format('/{0}/', github.event.repository.name) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,17 +25,17 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm ci
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
       - name: Build Pages artifact
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
         run: npm run build -- --base="$GLOBE_BASE_PATH"
       - name: Smoke test the production artifact in Chromium and WebKit
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
         run: npx playwright test --config playwright.config.mjs scaffold.spec.mjs
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
-          path: quadstream-globe/dist
+          path: liquid-globe-app/dist
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

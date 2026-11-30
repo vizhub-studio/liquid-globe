@@ -4,7 +4,7 @@
 
 Intermittently, the globe and minimap appear not to render for one display frame during panning and zooming. The reported occurrence does not involve resizing the browser. Root cause is unknown; do not assume that a skipped draw, geometry transition, or canvas clear is necessarily presented as a blank frame.
 
-The deployed React/Vite demo is at <https://vizhub-studio.github.io/quadstream/>. The relevant source is [runtime.mjs](../quadstream-globe/src/globe/runtime.mjs), with shared [globe](../examples/globe/map.mjs) and [minimap](../examples/globe/minimap.mjs) renderers. Both obtain ordinary visible Canvas 2D contexts and clear them at the start of drawing. There is no application-managed double buffer. Browser-internal buffering/compositing is implementation-dependent. Both draws are synchronous in a single requestAnimationFrame callback, so a clear followed by drawing is normally not independently presented; this is why double buffering is an experiment, not an assumed cure. The runtime also skips alternating draws under motion when the last draw exceeded 12 ms; a skipped draw normally preserves the previous bitmap.
+The deployed React/Vite demo is at <https://vizhub-studio.github.io/liquid-globe/>. The relevant source is [runtime.mjs](../liquid-globe-app/src/globe/runtime.mjs), with shared [globe](../examples/globe/map.mjs) and [minimap](../examples/globe/minimap.mjs) renderers. Both obtain ordinary visible Canvas 2D contexts and clear them at the start of drawing. There is no application-managed double buffer. Browser-internal buffering/compositing is implementation-dependent. Both draws are synchronous in a single requestAnimationFrame callback, so a clear followed by drawing is normally not independently presented; this is why double buffering is an experiment, not an assumed cure. The runtime also skips alternating draws under motion when the last draw exceeded 12 ms; a skipped draw normally preserves the previous bitmap.
 
 The goal is to find a reproducible mitigation with the smallest local change, not to implement ten fixes or to ship instrumentation. This runbook itself makes no runtime changes.
 
@@ -15,7 +15,7 @@ Use Node 26. From the repository root:
 ```sh
 npm ci
 npm run build
-cd quadstream-globe
+cd liquid-globe-app
 npm ci
 npm run dev
 ```
@@ -28,7 +28,7 @@ Make only one change per trial and reload; restore the original source and brows
 
 ### 1. Explicit offscreen double buffering (highest-interest code experiment)
 
-In `quadstream-globe/src/globe/runtime.mjs`, keep the existing visible contexts but construct both shared renderers with separate detached canvas contexts. Create one buffer per view, not one shared buffer. For example:
+In `liquid-globe-app/src/globe/runtime.mjs`, keep the existing visible contexts but construct both shared renderers with separate detached canvas contexts. Create one buffer per view, not one shared buffer. For example:
 
 ```js
 const back = document.createElement("canvas");
@@ -77,17 +77,17 @@ Open the same local URL with `?smooth=0` (or uncheck Settings > Navigation > Smo
 
 ### 4. Disable viewport clipping
 
-Open with `?clip=0` to use whole-feature culling rather than the padded viewport clipper. Keep smooth navigation and Quadstream geometry enabled as in baseline. **Interpretation:** Improvement narrows the issue to clipping/cache behavior or its workload. If ocean and graticule disappear as well, clipping alone should not explain missing backgrounds.
+Open with `?clip=0` to use whole-feature culling rather than the padded viewport clipper. Keep smooth navigation and Liquid Globe geometry enabled as in baseline. **Interpretation:** Improvement narrows the issue to clipping/cache behavior or its workload. If ocean and graticule disappear as well, clipping alone should not explain missing backgrounds.
 
 ### 5. Switch to Original geometry
 
 In Settings > Rendering > Geometry choose Original. Keep the same atlas and clipping settings. **Interpretation:** Improvement implicates the progressive geometry/LOD path or its timing; Original may be slower. The coarse minimap context and regional machinery may still be active, so this is not a complete worker shutdown.
 
-### 6. Hold the Quadstream LOD constant
+### 6. Hold the Liquid Globe LOD constant
 
 This is implemented behind `?lod=4.2` in the React app: load `<Vite URL>/?lod=4.2` to pin the automatic LOD to a constant, or use any level in `[4.2, 19]`. No source edit is required for the trial; the description below documents the equivalent patch. Reload and wait for readiness before interacting. For a more representative follow-up, pin the constant level matching the zoom region where the glitch was observed.
 
-Stay in Quadstream geometry mode. Temporarily replace the body of `targetLevelForView()` in runtime.mjs with `return 4.2;` (the existing minimum automatic LOD). **Interpretation:** Improvement suggests changing LOD requests, reconstruction, or publication timing. Fixed LOD also affects geometry complexity and regional layer thresholds; experiment 7 helps separate those factors.
+Stay in Liquid Globe geometry mode. Temporarily replace the body of `targetLevelForView()` in runtime.mjs with `return 4.2;` (the existing minimum automatic LOD). **Interpretation:** Improvement suggests changing LOD requests, reconstruction, or publication timing. Fixed LOD also affects geometry complexity and regional layer thresholds; experiment 7 helps separate those factors.
 
 ### 7. Disable regional overlay rendering and loading
 
@@ -95,7 +95,7 @@ In runtime.mjs, temporarily replace the `regional.update(state, { ... })` expres
 
 ### 8. Change the visible canvas compositing layer
 
-Append this temporary CSS to `quadstream-globe/src/index.css`:
+Append this temporary CSS to `liquid-globe-app/src/index.css`:
 
 ```css
 #globe,
@@ -109,7 +109,7 @@ Reload and repeat, then remove the CSS. Use the browser's layer inspector, where
 
 ### 9. Try a different browser engine
 
-Repeat the baseline in Chromium and Firefox, and Safari/WebKit if available on the same machine. Do not combine this with a source patch. Use equivalent viewport/DPR/settings, and record exact versions. **Interpretation:** If only one engine flickers, prioritize that browser's canvas/compositor path; all engines still share Quadstream logic. Do not infer that a headless WebKit test is equivalent to Safari on real hardware.
+Repeat the baseline in Chromium and Firefox, and Safari/WebKit if available on the same machine. Do not combine this with a source patch. Use equivalent viewport/DPR/settings, and record exact versions. **Interpretation:** If only one engine flickers, prioritize that browser's canvas/compositor path; all engines still share Liquid Globe logic. Do not infer that a headless WebKit test is equivalent to Safari on real hardware.
 
 ### 10. Disable browser graphics acceleration
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildQuadstream } from "../dist/index.js";
+import { buildLiquidGlobe } from "../dist/index.js";
 import { reconstructFeature } from "../dist/reconstruct.js";
 import { selectBlgPositions, buildBlgTree } from "../dist/blg.js";
 import { validPolygon, simpleClosedRing } from "../dist/index.js";
@@ -142,7 +142,7 @@ test("lazy reconstruction equals the eager reference across levels on shared-arc
     [2, 4, 2, 15],
     [3, 2, 2, 40],
   ]) {
-    const ds = await buildQuadstream(tiling(rng(seed), cols, rows, edge), {
+    const ds = await buildLiquidGlobe(tiling(rng(seed), cols, rows, edge), {
       maxLevel: 12,
     });
     const { arcs, features, vertices } = ds.topology;
@@ -165,7 +165,7 @@ test("lazy reconstruction equals the eager reference across levels on shared-arc
 });
 
 test("per-arc level functions and missing coordinates match the reference", async () => {
-  const ds = await buildQuadstream(tiling(rng(9), 3, 2, 12), { maxLevel: 10 });
+  const ds = await buildLiquidGlobe(tiling(rng(9), 3, 2, 12), { maxLevel: 10 });
   const { arcs, features, vertices } = ds.topology;
   const holes = new Set([3, 7, 11, 20]);
   const lookup = (id) =>
@@ -185,7 +185,7 @@ test("per-arc level functions and missing coordinates match the reference", asyn
 });
 
 test("collapsed rings restore every original vertex, forward and reversed", async () => {
-  const ds = await buildQuadstream(tiling(rng(4), 2, 2, 25), { maxLevel: 14 });
+  const ds = await buildLiquidGlobe(tiling(rng(4), 2, 2, 25), { maxLevel: 14 });
   const { arcs, features, vertices } = ds.topology;
   const lookup = (id) => [vertices[id].x, vertices[id].y];
   let collapsed = 0;
@@ -200,7 +200,7 @@ test("collapsed rings restore every original vertex, forward and reversed", asyn
 });
 
 test("dataset queries stay valid and identical in vertex counts at every integer level", async () => {
-  const ds = await buildQuadstream(tiling(rng(6), 3, 3, 10), { maxLevel: 12 });
+  const ds = await buildLiquidGlobe(tiling(rng(6), 3, 3, 10), { maxLevel: 12 });
   let previous = 0;
   for (let level = 0; level < 12; level++) {
     const q = await ds.query({ level });

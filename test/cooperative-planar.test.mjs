@@ -1,11 +1,11 @@
-import { buildQuadstreamSync } from "../dist/dataset.js";
+import { buildLiquidGlobeSync } from "../dist/dataset.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildQuadstream,
-  buildSphericalQuadstream,
+  buildLiquidGlobe,
+  buildSphericalLiquidGlobe,
   exportPartitions,
-  QuadstreamSession,
+  LiquidGlobeSession,
 } from "../dist/index.js";
 
 const line = {
@@ -27,8 +27,8 @@ const line = {
 };
 const options = { maxLevel: 20 };
 test("cooperative planar build and query match the reference", async () => {
-  const sync = buildQuadstreamSync(line, options);
-  const asyncDataset = await buildQuadstream(line, {
+  const sync = buildLiquidGlobeSync(line, options);
+  const asyncDataset = await buildLiquidGlobe(line, {
     ...options,
     sliceMs: 0,
     yieldTurn: async () => {},
@@ -47,8 +47,8 @@ test("cooperative planar build and query match the reference", async () => {
 });
 test("planar and spherical queries can abort inside a single large feature", async () => {
   for (const dataset of [
-    await buildQuadstream(line),
-    await buildSphericalQuadstream(line),
+    await buildLiquidGlobe(line),
+    await buildSphericalLiquidGlobe(line),
   ]) {
     const controller = new AbortController();
     let turns = 0;
@@ -75,9 +75,9 @@ test("planar and spherical queries can abort inside a single large feature", asy
   }
 });
 test("cooperative partition query is a stable snapshot during concurrent ingestion", async () => {
-  const dataset = await buildQuadstream(line);
+  const dataset = await buildLiquidGlobe(line);
   const bundle = exportPartitions(dataset, { fileDepth: 2 });
-  const session = new QuadstreamSession(bundle.manifest);
+  const session = new LiquidGlobeSession(bundle.manifest);
   const before = await session.query({ level: 19 });
   let yielded = false;
   const observed = await session.query({
@@ -100,20 +100,20 @@ test("cooperative partition query is a stable snapshot during concurrent ingesti
 });
 
 test("canonical planar build and session query are promises", async () => {
-  const build = buildQuadstream(line);
+  const build = buildLiquidGlobe(line);
   assert.ok(build instanceof Promise);
   const dataset = await build;
   const query = dataset.query({ level: 19 });
   assert.ok(query instanceof Promise);
   assert.equal((await query).valid, true);
   const { manifest } = exportPartitions(dataset, { fileDepth: 2 });
-  const session = new QuadstreamSession(manifest);
+  const session = new LiquidGlobeSession(manifest);
   const pending = session.query({ level: 19 });
   assert.ok(pending instanceof Promise);
   assert.equal((await pending).complete, false);
   const controller = new AbortController();
   controller.abort();
-  await assert.rejects(buildQuadstream(line, { signal: controller.signal }), {
+  await assert.rejects(buildLiquidGlobe(line, { signal: controller.signal }), {
     name: "AbortError",
   });
   await assert.rejects(session.query({ signal: controller.signal }), {

@@ -1,4 +1,6 @@
-# Historical provenance and preservation
+# Project history
+
+Liquid Globe is the modern TypeScript evolution of the original Quadstream research project. Historical source names, citations and paths below intentionally retain their original identity.
 
 ## Standalone repository (2010–2011)
 

@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { importTopoJSON } from "../dist/index.js";
-const bin = fileURLToPath(new URL("../bin/quadstream.mjs", import.meta.url));
+const bin = fileURLToPath(new URL("../bin/liquid-globe.mjs", import.meta.url));
 const run = (...args) =>
   spawnSync(process.execPath, [bin, ...args], {
     encoding: "utf8",
@@ -32,7 +32,7 @@ function bad(code, ...args) {
   return r.stderr;
 }
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "quadstream-cli-"));
+  const root = await mkdtemp(join(tmpdir(), "liquid-globe-cli-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const source = join(root, "source file.json"),
     bundle = join(root, "bundle"),

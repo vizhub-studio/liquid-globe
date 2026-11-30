@@ -1,7 +1,7 @@
 import {
-  buildQuadstream,
+  buildLiquidGlobe,
   exportPartitions,
-  QuadstreamSession,
+  LiquidGlobeSession,
 } from "../dist/index.js";
 
 const input = {
@@ -43,9 +43,9 @@ const input = {
     },
   ],
 };
-const dataset = await buildQuadstream(input, { maxLevel: 12 });
+const dataset = await buildLiquidGlobe(input, { maxLevel: 12 });
 const { manifest, partitions } = exportPartitions(dataset, { fileDepth: 3 });
-const session = new QuadstreamSession(manifest);
+const session = new LiquidGlobeSession(manifest);
 for (const [key, bytes] of partitions) session.load(key, bytes);
 const result = await session.query({ level: 11, bounds: [0, 0, 20, 10] });
 if (!result.complete || result.geojson.features.length !== 2)

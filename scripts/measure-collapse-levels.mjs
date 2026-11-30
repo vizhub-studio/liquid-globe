@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import * as topojson from "topojson-client";
 // Benchmark the synchronous reference, excluding cooperative scheduling overhead.
-import { buildSphericalQuadstreamSync as buildSphericalQuadstream } from "../dist/spherical-dataset.js";
+import { buildSphericalLiquidGlobeSync as buildSphericalLiquidGlobe } from "../dist/spherical-dataset.js";
 import { decodeCountries } from "../examples/globe/geometry.mjs";
 import { levelScale } from "../examples/globe/lod.mjs";
 
@@ -20,7 +20,7 @@ const buildable = original.features
   .map((f, i) => ({ ...f, id: String(i) }))
   .filter((f) => {
     try {
-      buildSphericalQuadstream(
+      buildSphericalLiquidGlobe(
         { type: "FeatureCollection", features: [f] },
         options,
       );
@@ -29,7 +29,7 @@ const buildable = original.features
       return false;
     }
   });
-const engine = buildSphericalQuadstream(
+const engine = buildSphericalLiquidGlobe(
   { type: "FeatureCollection", features: buildable },
   options,
 );

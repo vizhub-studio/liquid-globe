@@ -1,6 +1,6 @@
-# Contributing to Quadstream
+# Contributing to Liquid Globe
 
-Quadstream is a research-oriented geometry engine. Please supply a minimal reproducer for algorithmic issues, ideally a small GeoJSON FeatureCollection and exact query level/bounds. Do not submit confidential or personally identifying geographic datasets.
+Liquid Globe is a research-oriented geometry engine. Please supply a minimal reproducer for algorithmic issues, ideally a small GeoJSON FeatureCollection and exact query level/bounds. Do not submit confidential or personally identifying geographic datasets.
 
 ## Build and test
 

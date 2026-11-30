@@ -12,9 +12,9 @@ test("production build boots under a non-root base path", async ({ page }) => {
     }
   });
   await page.goto(process.env.GLOBE_BASE_PATH ?? "/migration/");
-  await expect(page).toHaveTitle("Quadstream Globe");
+  await expect(page).toHaveTitle("Liquid Globe");
   await expect(
-    page.getByRole("main", { name: "Quadstream Globe" }),
+    page.getByRole("main", { name: "Liquid Globe" }),
   ).toBeVisible();
   await expect(page.locator("#globe")).toBeVisible();
   await expect(page.locator("#status")).toHaveAttribute("data-phase", "ready", {
@@ -31,7 +31,7 @@ test("GitHub source link stays accessible on desktop and mobile", async ({
   page,
   context,
 }) => {
-  const repository = "https://github.com/vizhub-studio/quadstream";
+  const repository = "https://github.com/vizhub-studio/liquid-globe";
   await context.route(repository, (route) =>
     route.fulfill({ contentType: "text/html", body: "<title>GitHub</title>" }),
   );
@@ -184,10 +184,10 @@ test("navigation and subdivision settings reset on reload and ignore old storage
 
   // Preferences left behind by older versions must not affect a fresh load.
   const stale = {
-    "quadstream-globe-nav": '{"smooth":false,"response":500,"flyZoom":2}',
-    "quadstream-globe-subdivision-thresholds": '{"adm1":4,"adm2":8}',
-    "quadstream-globe-focused-subdivisions": "false",
-    "quadstream-globe-projection": "mercator",
+    "liquid-globe-app-nav": '{"smooth":false,"response":500,"flyZoom":2}',
+    "liquid-globe-app-subdivision-thresholds": '{"adm1":4,"adm2":8}',
+    "liquid-globe-app-focused-subdivisions": "false",
+    "liquid-globe-app-projection": "mercator",
   };
   await page.evaluate((entries) => {
     for (const [key, value] of Object.entries(entries))

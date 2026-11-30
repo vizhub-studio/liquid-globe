@@ -1,8 +1,8 @@
 import {
-  buildQuadstream,
+  buildLiquidGlobe,
   exportPartitions,
-  QuadstreamSession,
-  QuadstreamLoader,
+  LiquidGlobeSession,
+  LiquidGlobeLoader,
   ProgressiveMap,
   importGeoJSON,
   importTopoJSON,
@@ -34,7 +34,7 @@ self.onmessage = async ({ data }) => {
             ? importTopoJSON(data.source)
             : importGeoJSON(data.source);
       const bundle = exportPartitions(
-        await buildQuadstream(input, {
+        await buildLiquidGlobe(input, {
           maxLevel: 16,
           signal: controller.signal,
         }),
@@ -58,7 +58,7 @@ self.onmessage = async ({ data }) => {
           signal.addEventListener("abort", cancel, { once: true });
         });
       engine = new ProgressiveMap(
-        new QuadstreamLoader(new QuadstreamSession(bundle.manifest), fetcher, {
+        new LiquidGlobeLoader(new LiquidGlobeSession(bundle.manifest), fetcher, {
           concurrency: 4,
           cacheBytes: 1024 * 1024,
         }),

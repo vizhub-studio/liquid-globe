@@ -9,7 +9,7 @@ async function ready(page) {
       return (
         d &&
         document.querySelector("#status")?.dataset.phase === "ready" &&
-        d.mode === "quadstream" &&
+        d.mode === "liquid-globe" &&
         d.interacting === "false" &&
         Math.abs(Number(d.renderedLevel) - Number(d.targetLevel)) < 0.001 &&
         Number(d.requests) > 0 &&

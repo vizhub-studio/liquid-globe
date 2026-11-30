@@ -1,4 +1,4 @@
-export { buildQuadstream, QuadstreamDataset } from "./dataset.js";
+export { buildLiquidGlobe, LiquidGlobeDataset } from "./dataset.js";
 export { buildTopology } from "./topology.js";
 export { buildSparseQuadtree, cellKey, cellAddress } from "./quadtree.js";
 export {
@@ -16,9 +16,9 @@ export {
   requiredPartitionKeys,
   partitionsWithVerticesInBounds,
 } from "./partition.js";
-export { QuadstreamSession } from "./session.js";
+export { LiquidGlobeSession } from "./session.js";
 export type { SessionQueryResult } from "./session.js";
-export { QuadstreamLoader, fetchFromBundle } from "./loader.js";
+export { LiquidGlobeLoader, fetchFromBundle } from "./loader.js";
 export type { PartitionFetcher, LoaderOptions } from "./loader.js";
 export {
   validPolygon,
@@ -72,8 +72,8 @@ export type {
   SphericalPolygonSignature,
 } from "./spherical-geometry.js";
 export {
-  SphericalQuadstreamDataset,
-  buildSphericalQuadstream,
+  SphericalLiquidGlobeDataset,
+  buildSphericalLiquidGlobe,
   importSphericalTopoJSON,
 } from "./spherical-dataset.js";
 export type {

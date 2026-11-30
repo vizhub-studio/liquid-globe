@@ -4,7 +4,7 @@ import {
   createGeometryResolver,
   geometryMode,
   internationalMode,
-} from "../quadstream-globe/src/globe/geometry-sources.mjs";
+} from "../liquid-globe-app/src/globe/geometry-sources.mjs";
 
 test("local geometry remains the default for offline tests", () => {
   const params = new URLSearchParams();

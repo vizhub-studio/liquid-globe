@@ -3,13 +3,13 @@ import type {
   Bounds,
   PartitionBundle,
   PartitionRecord,
-  QuadstreamManifest,
+  LiquidGlobeManifest,
   PartitionInfo,
   Position,
 } from "./types.js";
-import { QuadstreamDataset } from "./dataset.js";
+import { LiquidGlobeDataset } from "./dataset.js";
 
-const MAGIC = [81, 83, 84, 82]; // QSTR
+const MAGIC = [76, 71, 76, 66]; // LGLB
 const VERSION = 1,
   HEADER_BYTES = 10,
   RECORD_BYTES = 22;
@@ -49,10 +49,10 @@ export function decodePartition(
   maxRecords = 1_000_000,
 ): PartitionRecord[] {
   if (bytes.byteLength < HEADER_BYTES || MAGIC.some((v, i) => bytes[i] !== v))
-    throw new Error("Invalid Quadstream partition magic");
+    throw new Error("Invalid Liquid Globe partition magic");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (view.getUint16(4, true) !== VERSION)
-    throw new Error("Unsupported Quadstream partition version");
+    throw new Error("Unsupported Liquid Globe partition version");
   const n = view.getUint32(6, true);
   if (n > maxRecords || bytes.length !== HEADER_BYTES + n * RECORD_BYTES)
     throw new Error("Invalid partition length or record limit");
@@ -81,7 +81,7 @@ export function checksum(bytes: Uint8Array): string {
   return (h >>> 0).toString(16).padStart(8, "0");
 }
 export function exportPartitions(
-  dataset: QuadstreamDataset,
+  dataset: LiquidGlobeDataset,
   { fileDepth = 4 }: { fileDepth?: number } = {},
 ): PartitionBundle {
   if (
@@ -121,8 +121,8 @@ export function exportPartitions(
       bounds,
     });
   }
-  const manifest: QuadstreamManifest = {
-    format: "quadstream",
+  const manifest: LiquidGlobeManifest = {
+    format: "liquid-globe",
     version: VERSION,
     maxLevel: dataset.quadtree.maxLevel,
     fileDepth,
@@ -140,7 +140,7 @@ export function exportPartitions(
 }
 /** Conservative request planner: all partitions with relevant importance. No incorrect bbox-only pruning. */
 export function requiredPartitionKeys(
-  manifest: QuadstreamManifest,
+  manifest: LiquidGlobeManifest,
   level: number,
 ): string[] {
   if (!Number.isInteger(level) || level < 0 || level >= manifest.maxLevel)
@@ -151,7 +151,7 @@ export function requiredPartitionKeys(
 }
 /** Coverage is diagnostic only: a line can cross the view even when its vertices do not. */
 export function partitionsWithVerticesInBounds(
-  manifest: QuadstreamManifest,
+  manifest: LiquidGlobeManifest,
   bounds: Bounds,
 ): string[] {
   return manifest.partitions

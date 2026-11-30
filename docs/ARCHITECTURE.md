@@ -1,4 +1,4 @@
-# Quadstream architecture (development v0)
+# Liquid Globe architecture (development v0)
 
 ## Data flow
 
@@ -64,16 +64,16 @@ A deterministic static packed bounding-volume hierarchy provides R-tree-like pru
 
 ## Binary partition format v1
 
-- Header: 4 ASCII bytes `QSTR`, little-endian uint16 version `1`, little-endian uint32 record count.
+- Header: 4 ASCII bytes `LGLB`, little-endian uint16 version `1`, little-endian uint32 record count.
 - Record (22 bytes): little-endian uint32 vertex ID, float64 x, float64 y, uint16 assigned level.
-- Manifest (JSON): format and version, tree depth, fileDepth, bounds, feature and shared-arc references, per-vertex level/critical flag, and partition metadata.
+- Manifest (JSON): format `liquid-globe` and version `1`, tree depth, fileDepth, bounds, feature and shared-arc references, per-vertex level/critical flag, and partition metadata.
 - Partition metadata: key, byte length, FNV-1a 32-bit hexadecimal checksum, vertex IDs, minimum level, record bounds.
 
 A mandatory `base` partition contains all critical vertices plus low-depth levels. Remaining vertices are grouped under coarser ancestor cells at `fileDepth` intervals. Partition creation sorts record IDs and keys, resulting in deterministic bytes for identical input.
 
-`QuadstreamSession.load(key, bytes)` first verifies length, checksum, encoding, IDs, uniqueness and levels, _then_ commits records atomically to in-memory state. Repeated identical loads are idempotent. Checksum is an **accidental corruption detector, not an authentication or integrity signature against an adversary**. Manifests must arrive from a trusted, authorized transport; production deployment needs cryptographic signatures/hashes, explicit content-length limits, and standard access controls.
+`LiquidGlobeSession.load(key, bytes)` first verifies length, checksum, encoding, IDs, uniqueness and levels, _then_ commits records atomically to in-memory state. Repeated identical loads are idempotent. Checksum is an **accidental corruption detector, not an authentication or integrity signature against an adversary**. Manifests must arrive from a trusted, authorized transport; production deployment needs cryptographic signatures/hashes, explicit content-length limits, and standard access controls.
 
-`requiredPartitionKeys(manifest, level)` is a conservative global priority-based planner. The partition-bounds inspection helper is diagnostic only: vertices outside the view may describe a line crossing it. The session can answer partial queries but omits invalid or incomplete features and reports `complete`, `missingKeys`, and `omittedFeatures`. After all partitions load it uses the same geometry-validation fallback as the synchronous engine. An optional `QuadstreamLoader` supplies an async transport adapter around `QuadstreamSession`. It fetches missing priority-relevant keys lazily, bounds concurrent requests, validates each response before ingestion, and uses an in-memory raw-byte LRU subject to a byte budget. `AbortSignal` and `loadLatest()` suppress stale responses (including uncooperative fetchers), while already-validated partitions remain loaded. It does not include an HTTP-specific transport, persistent cache, remote CDN integration, sophisticated retries or a MapLibre adapter.
+`requiredPartitionKeys(manifest, level)` is a conservative global priority-based planner. The partition-bounds inspection helper is diagnostic only: vertices outside the view may describe a line crossing it. The session can answer partial queries but omits invalid or incomplete features and reports `complete`, `missingKeys`, and `omittedFeatures`. After all partitions load it uses the same geometry-validation fallback as the synchronous engine. An optional `LiquidGlobeLoader` supplies an async transport adapter around `LiquidGlobeSession`. It fetches missing priority-relevant keys lazily, bounds concurrent requests, validates each response before ingestion, and uses an in-memory raw-byte LRU subject to a byte budget. `AbortSignal` and `loadLatest()` suppress stale responses (including uncooperative fetchers), while already-validated partitions remain loaded. It does not include an HTTP-specific transport, persistent cache, remote CDN integration, sophisticated retries or a MapLibre adapter.
 
 ## Correctness expectations and limitations
 

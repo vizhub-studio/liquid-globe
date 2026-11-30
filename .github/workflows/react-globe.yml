@@ -2,7 +2,7 @@ name: React globe
 on:
   pull_request:
     paths:
-      - "quadstream-globe/**"
+      - "liquid-globe-app/**"
       - "src/**"
       - "examples/**"
       - "package*.json"
@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "quadstream-globe/**"
+      - "liquid-globe-app/**"
       - "src/**"
       - "examples/**"
       - "package*.json"
@@ -34,7 +34,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run build
       - name: Install app dependencies
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
         run: |
           if test -f package-lock.json; then
             npm ci
@@ -44,17 +44,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: react-globe-lockfile
-          path: quadstream-globe/package-lock.json
+          path: liquid-globe-app/package-lock.json
           if-no-files-found: error
       - run: npm run check
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
       - run: npm run test:browser
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
       - run: npm run test:baseline
-        working-directory: quadstream-globe
+        working-directory: liquid-globe-app
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: react-globe-test-results
-          path: quadstream-globe/test-results/
+          path: liquid-globe-app/test-results/
           if-no-files-found: ignore

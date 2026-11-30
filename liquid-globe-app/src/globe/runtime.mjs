@@ -629,7 +629,7 @@ export function mountGlobe(root) {
   }
   function targetLevelForView() {
     // ?lod=4.2 pins the automatic LOD to a constant, for the "Hold the
-    // Quadstream LOD constant" flicker experiment. Default follows the view.
+    // Liquid Globe LOD constant" flicker experiment. Default follows the view.
     if (params.has("lod")) {
       const pinned = Number(params.get("lod"));
       if (Number.isFinite(pinned))
@@ -899,7 +899,7 @@ export function mountGlobe(root) {
       const current = new GlobeWorkerClient(
         new Worker(new URL("./worker.mjs", import.meta.url), {
           type: "module",
-          name: "quadstream-geometry",
+          name: "liquid-globe-geometry",
         }),
       );
       client = current;
@@ -920,7 +920,7 @@ export function mountGlobe(root) {
           if (id !== epoch || disposed) return;
           startupProgress(null);
           frame = f;
-          if ($("mode").value === "quadstream")
+          if ($("mode").value === "liquid-globe")
             setStatus(
               (f.level === latest.target ? "Ready" : "Refining geometry…") +
                 " · LOD " +
@@ -938,7 +938,7 @@ export function mountGlobe(root) {
           schedule();
         },
         onError: (e) => {
-          if ($("mode").value === "quadstream") error(e);
+          if ($("mode").value === "liquid-globe") error(e);
         },
       });
       startupProgress({ stage: "Reconstructing initial geometry" });

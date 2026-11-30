@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import * as d3 from "d3";
 import * as topojson from "topojson-client";
-import { buildSphericalQuadstream } from "../dist/index.js";
+import { buildSphericalLiquidGlobe } from "../dist/index.js";
 import {
   buildBlgTree,
   selectBlgPositions,
@@ -102,7 +102,7 @@ function selectedDistinct(ds, f, path, level) {
 const LEVELS = Array.from({ length: 80 }, (_, i) => i * 0.25);
 
 test("ring activation level is exactly where the tree activates 3 distinct ring vertices", async () => {
-  const ds = await buildSphericalQuadstream(synthetic(), { maxLevel: 20 });
+  const ds = await buildSphericalLiquidGlobe(synthetic(), { maxLevel: 20 });
   ds.topology.features.forEach((f, i) =>
     f.paths.forEach((path, j) => {
       for (const level of LEVELS)
@@ -117,7 +117,7 @@ test("ring activation level is exactly where the tree activates 3 distinct ring 
 
 test("drop policy hides polygons per level, never reconstructing hidden ones, and is monotonic", async () => {
   const source = synthetic(),
-    ds = await buildSphericalQuadstream(source, { maxLevel: 20 });
+    ds = await buildSphericalLiquidGlobe(source, { maxLevel: 20 });
   let previous = new Set(),
     sawHidden = false;
   for (const level of LEVELS.filter((l) => l < 20)) {
@@ -152,7 +152,7 @@ test("drop policy hides polygons per level, never reconstructing hidden ones, an
 
 test("polygons appear as the level passes their activation and full detail is exactly the source", async () => {
   const source = synthetic(),
-    ds = await buildSphericalQuadstream(source, { maxLevel: 20 }),
+    ds = await buildSphericalLiquidGlobe(source, { maxLevel: 20 }),
     islands = async (level) =>
       polysOf(
         (await ds.query({ level, collapsedRingPolicy: "drop" })).geojson
@@ -176,7 +176,7 @@ test("polygons appear as the level passes their activation and full detail is ex
 });
 
 test("hole and matching enclave share visibility; a hidden exterior suppresses its holes", async () => {
-  const ds = await buildSphericalQuadstream(synthetic(), { maxLevel: 20 }),
+  const ds = await buildSphericalLiquidGlobe(synthetic(), { maxLevel: 20 }),
     [country, enclave] = ds.topology.features;
   const holeAct = ds.ringActivation[0][country.groups[0][1]],
     enclaveAct = ds.ringActivation[1][enclave.groups[0][0]];
@@ -214,7 +214,7 @@ test("hole and matching enclave share visibility; a hidden exterior suppresses i
 });
 
 test("topology anchors keep rings from collapsing: restore and drop agree without hiddenPaths", async () => {
-  const ds = await buildSphericalQuadstream(synthetic(), { maxLevel: 20 }),
+  const ds = await buildSphericalLiquidGlobe(synthetic(), { maxLevel: 20 }),
     lookup = (id) => [ds.topology.vertices[id].x, ds.topology.vertices[id].y];
   for (const f of ds.topology.features)
     for (const level of [0, 1.5, 6]) {
@@ -235,7 +235,7 @@ test("topology anchors keep rings from collapsing: restore and drop agree withou
 });
 
 test("queries are order independent and synchronous equals interruptible", async () => {
-  const ds = await buildSphericalQuadstream(synthetic(), { maxLevel: 20 });
+  const ds = await buildSphericalLiquidGlobe(synthetic(), { maxLevel: 20 });
   const opts = (level) => ({ level, collapsedRingPolicy: "drop" });
   const snapshots = new Map();
   for (const level of [2, 15.5, 4.3, 19, 2, 15.5, 4.3, 19]) {
@@ -262,13 +262,13 @@ test("real atlases: activation matches BLG selection and visible polygons only g
   for (const [i, feature] of original.features.entries()) {
     const f = { ...feature, id: String(i) };
     try {
-      await buildSphericalQuadstream(fc(f), { maxLevel: 20 });
+      await buildSphericalLiquidGlobe(fc(f), { maxLevel: 20 });
       valid.push(f);
     } catch {
       /* preserve the original valid-source filter */
     }
   }
-  const ds = await buildSphericalQuadstream(fc(...valid), { maxLevel: 20 });
+  const ds = await buildSphericalLiquidGlobe(fc(...valid), { maxLevel: 20 });
   let sampled = 0;
   ds.topology.features.forEach((f, i) =>
     f.paths.forEach((path, j) => {

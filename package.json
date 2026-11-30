@@ -1,7 +1,7 @@
 {
-  "name": "@vizhub/quadstream",
-  "version": "1.2.0",
-  "description": "Renamed to Liquid Globe (liquid-globe on npm).",
+  "name": "liquid-globe",
+  "version": "1.0.0",
+  "description": "Deterministic, topology-aware progressive geographic geometry engine",
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -21,7 +21,7 @@
     "bin"
   ],
   "scripts": {
-    "dev": "npm run build && npm --prefix quadstream-globe run dev",
+    "dev": "npm run build && npm --prefix liquid-globe-app run dev",
     "dev:legacy": "npm run build && node examples/progressive/server.mjs --globe",
     "dev:restart": "node scripts/dev-restart.mjs",
     "build": "tsc -p tsconfig.json",
@@ -53,16 +53,16 @@
     "world-atlas": "2.0.2"
   },
   "bin": {
-    "quadstream": "./bin/quadstream.mjs"
+    "liquid-globe": "./bin/liquid-globe.mjs"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/vizhub-studio/quadstream.git"
+    "url": "git+https://github.com/vizhub-studio/liquid-globe.git"
   },
-  "homepage": "https://github.com/vizhub-studio/quadstream#readme",
+  "homepage": "https://github.com/vizhub-studio/liquid-globe#readme",
   "bugs": {
-    "url": "https://github.com/vizhub-studio/quadstream/issues"
+    "url": "https://github.com/vizhub-studio/liquid-globe/issues"
   },
   "keywords": [
     "geometry",

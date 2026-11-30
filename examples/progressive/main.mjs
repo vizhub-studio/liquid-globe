@@ -173,21 +173,21 @@ async function switchRenderer() {
     current.once("load", () => {
       if (map !== current || !ready) return;
       try {
-        current.addSource("quadstream", { type: "geojson", data: empty });
+        current.addSource("liquid-globe", { type: "geojson", data: empty });
         current.addLayer({
           id: "fill",
           type: "fill",
-          source: "quadstream",
+          source: "liquid-globe",
           paint: { "fill-color": "#8ab39c", "fill-opacity": 0.8 },
         });
         current.addLayer({
           id: "outline",
           type: "line",
-          source: "quadstream",
+          source: "liquid-globe",
           paint: { "line-color": "#36594c", "line-width": 1 },
         });
         adapter = attachMapLibre(current, client, {
-          sourceId: "quadstream",
+          sourceId: "liquid-globe",
           maxLevel: 16,
           levelForZoom: (z) => Math.max(level(), Math.floor(z + 2)),
           onFrame: show,
