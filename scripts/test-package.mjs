@@ -69,6 +69,18 @@ try {
   );
   assert.equal(installed.name, "liquid-globe");
   assert.equal(installed.version, sourcePackage.version);
+  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
+  assert.equal(lock.name, installed.name);
+  assert.equal(lock.version, installed.version);
+  assert.equal(lock.packages[""].name, installed.name);
+  assert.equal(lock.packages[""].version, installed.version);
+  const readme = readFileSync(
+    join(temp, "node_modules/liquid-globe/README.md"),
+    "utf8",
+  );
+  assert.match(readme, /^# Liquid Globe\r?\n/);
+  assert.match(readme, /npm install liquid-globe/);
+  assert.doesNotMatch(readme, /This package is no longer maintained/);
   assert.equal(Object.keys(installed.dependencies ?? {}).length, 0);
 
   writeFileSync(
