@@ -1,6 +1,6 @@
 {
   "name": "liquid-globe",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Deterministic, topology-aware progressive geographic geometry engine",
   "type": "module",
   "sideEffects": false,
@@ -11,8 +11,11 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./umd": "./dist/liquid-globe.umd.min.js"
   },
+  "unpkg": "dist/liquid-globe.umd.min.js",
+  "jsdelivr": "dist/liquid-globe.umd.min.js",
   "files": [
     "dist",
     "README.md",
@@ -24,7 +27,7 @@
     "dev": "npm run build && npm --prefix liquid-globe-app run dev",
     "dev:legacy": "npm run build && node examples/progressive/server.mjs --globe",
     "dev:restart": "node scripts/dev-restart.mjs",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && rollup -c",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "prettier": "prettier --write .",
     "lint": "eslint .",
@@ -40,11 +43,13 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
+    "@rollup/plugin-terser": "1.0.2",
     "d3": "7.9.2",
     "eslint": "10.16.0",
     "globals": "17.14.0",
     "maplibre-gl": "6.20.0",
     "prettier": "3.10.1",
+    "rollup": "4.69.0",
     "topojson-client": "3.1.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "8.74.0",
