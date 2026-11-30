@@ -13,9 +13,7 @@ test("production build boots under a non-root base path", async ({ page }) => {
   });
   await page.goto(process.env.GLOBE_BASE_PATH ?? "/migration/");
   await expect(page).toHaveTitle("Liquid Globe");
-  await expect(
-    page.getByRole("main", { name: "Liquid Globe" }),
-  ).toBeVisible();
+  await expect(page.getByRole("main", { name: "Liquid Globe" })).toBeVisible();
   await expect(page.locator("#globe")).toBeVisible();
   await expect(page.locator("#status")).toHaveAttribute("data-phase", "ready", {
     timeout: 60000,

@@ -548,7 +548,10 @@ test("named transformed TopoJSON object, signed arcs, metadata and seam canonica
   ]);
   assert.equal(input.features[0].id, 5);
   assert.deepEqual(input.features[0].properties, { x: 1 });
-  assert.equal((await buildSphericalLiquidGlobe(input)).topology.arcs.length, 1);
+  assert.equal(
+    (await buildSphericalLiquidGlobe(input)).topology.arcs.length,
+    1,
+  );
   assert.throws(() => importSphericalTopoJSON(topo, "missing"), /unknown/i);
   assert.throws(() => importSphericalTopoJSON(topo, "ignored"), /unsupported/i);
 });

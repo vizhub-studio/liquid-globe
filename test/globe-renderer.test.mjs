@@ -215,8 +215,7 @@ describe("createGlobeRenderer", () => {
         );
       draw();
       assert.equal(frames.size, 1);
-      for (let i = 0; !ctx.paths.length && frames.size && i < 100; i++)
-        tick();
+      for (let i = 0; !ctx.paths.length && frames.size && i < 100; i++) tick();
       assert.ok(ctx.paths.length);
       assert.equal(frames.size, 1, "the world tree must still have work");
       const firstPath = ctx.paths[0];
