@@ -1,6 +1,6 @@
 {
   "name": "liquid-globe",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "Deterministic, topology-aware progressive geographic geometry engine",
   "type": "module",
   "sideEffects": false,
