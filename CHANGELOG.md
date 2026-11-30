@@ -6,6 +6,13 @@
 - Breaking format identity: manifests use `liquid-globe`, and partition magic is `LGLB`; old bundles must be rebuilt.
 - Rename the React application directory and deployment identity. No compatibility aliases.
 
+## 1.1.0 — final `@vizhub/quadstream` release
+
+- Published the rename notice for the retired scoped package, pointing to
+  [Liquid Globe](https://www.npmjs.com/package/liquid-globe).
+- No runtime or CLI functionality changed in that release. The new unscoped
+  package starts at its own version 1.0.0.
+
 ## 0.1.0 (unreleased)
 
 First planned experimental npm release of the modern library, then named Quadstream.
