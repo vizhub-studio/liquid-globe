@@ -5,7 +5,7 @@ import * as topojson from "topojson-client";
 import * as d3 from "d3";
 import {
   CONTINENTS, continentForCountry, geographyTier, continentLevel,
-  dissolveContinents, createContinentLayer,
+  dissolveContinents, createContinentLayer, selectContinentFrame,
 } from "../examples/globe/continents.mjs";
 import { rawLevelForZoom, levelForZoom, createLatestGeometry } from "../examples/globe/lod.mjs";
 import { createGlobeGeometry, vertexCount } from "../examples/globe/geometry.mjs";
@@ -102,6 +102,33 @@ test("holes and disconnected islands survive the dissolve", () => {
   assert.ok(!d3.geoContains(f, [3,3]));
   assert.ok(d3.geoContains(f, [10.5,0.5]));
   assert.ok(!d3.geoContains(f, [8,0.5]));
+});
+
+test("dissolve removes collapsed rings without promoting a hole or mutating the topology", () => {
+  const t = {
+    type: "Topology",
+    objects: { countries: {type: "GeometryCollection", geometries: [
+      {type: "MultiPolygon", properties: {a3: "FRA"}, arcs: [[[0], [1]], [[2]]]},
+    ]}},
+    arcs: [
+      [[0,0],[0,6],[6,6],[6,0],[0,0]],
+      [[2,2],[2,2],[2,2],[2,2]],
+      [[10,0],[10,0],[10,0],[10,0]],
+    ],
+  };
+  const snapshot = JSON.stringify(t);
+  const fc = dissolveContinents(t, "50m", topojson, d3);
+  assert.equal(fc.features[0].geometry.coordinates.length, 1);
+  assert.equal(fc.features[0].geometry.coordinates[0].length, 1);
+  assert.ok(d3.geoContains(fc.features[0], [3,3]));
+  assert.equal(JSON.stringify(t), snapshot);
+  const bad = { level: 1, geojson: { type: "FeatureCollection", features: [
+    { ...fc.features[0], geometry: { type: "MultiPolygon", coordinates: [
+      ...fc.features[0].geometry.coordinates, [[[10,0],[10,0],[10,0],[10,0]]],
+    ] } },
+  ] } };
+  assert.equal(selectContinentFrame(fc, bad, d3).geojson, fc);
+  assert.equal(selectContinentFrame(fc, bad, d3).continentSourceFallback, true);
 });
 
 test("incomplete or unsupported source fails atomically rather than losing land", () => {
@@ -235,16 +262,24 @@ for (const resolution of ["110m", "50m"]) {
     for (const level of [0, 1, 2, 3, 4.1, 4.2, 19]) {
       const f = engine.query(level);
       assert.equal(f.geojson.features.length, CONTINENTS.length);
-      // If a reconstruction is rejected, the runtime uses complete source.
-      const visible = f.invalidGroups ? fc : f.geojson;
+      const published = selectContinentFrame(fc, f, d3);
+      const visible = published.geojson;
       assert.ok(vertexCount(visible) > 0);
-      if (!f.invalidGroups) {
-        assert.ok(f.vertices >= prior);
+      if (!published.continentSourceFallback) {
+        assert.ok(f.vertices >= prior, resolution + " LOD " + level);
         prior = f.vertices;
       }
-      for (const feature of visible.features)
-        for (const ring of feature.geometry.coordinates.flat())
-          assert.ok(new Set(ring.slice(0,-1).map(String)).size >= 3);
+      for (const feature of visible.features) {
+        const polygons = feature.geometry.type === "Polygon"
+          ? [feature.geometry.coordinates] : feature.geometry.coordinates;
+        assert.ok(polygons.length, resolution + " " + feature.id + " LOD " + level);
+        for (const polygon of polygons)
+          for (const ring of polygon) {
+            assert.deepEqual(ring[0], ring.at(-1));
+            assert.ok(new Set(ring.slice(0,-1).map(String)).size >= 3,
+              resolution + " " + feature.id + " LOD " + level);
+          }
+      }
     }
   });
 }

@@ -53,6 +53,23 @@ export function continentLevel(raw) {
     Math.min(COUNTRY_THRESHOLD, raw)) * 10) / 10;
 }
 
+// TopoJSON can pad a quantized, collapsed ring with repeated coordinates.
+// A collapsed exterior must discard its polygon, not promote a hole.
+function hasValidRing(ring) {
+  return ring.length >= 4 &&
+    String(ring[0]) === String(ring.at(-1)) &&
+    new Set(ring.slice(0, -1).map(String)).size >= 3;
+}
+
+function cleanDissolvedGeometry(geometry) {
+  return {
+    ...geometry,
+    coordinates: geometry.coordinates
+      .filter((polygon) => polygon.length && hasValidRing(polygon[0]))
+      .map(([shell, ...holes]) => [shell, ...holes.filter(hasValidRing)]),
+  };
+}
+
 export function dissolveContinents(source, resolution, topojson, d3) {
   const countries = source?.objects?.countries;
   if (source?.type !== "Topology" || countries?.type !== "GeometryCollection" ||
@@ -71,7 +88,7 @@ export function dissolveContinents(source, resolution, topojson, d3) {
   }
   if (unmapped.length) throw new Error("Unmapped atlas countries: " + unmapped.join(", "));
   const features = CONTINENTS.filter((id) => groups.has(id)).map((id) => {
-    const geometry = topojson.merge(source, groups.get(id));
+    const geometry = cleanDissolvedGeometry(topojson.merge(source, groups.get(id)));
     if (geometry.type !== "MultiPolygon" || !geometry.coordinates.length)
       throw new Error("Empty dissolved continent: " + id);
     return { type: "Feature", id, properties: { name: id }, geometry };
@@ -81,7 +98,7 @@ export function dissolveContinents(source, resolution, topojson, d3) {
   // Compare with the same topology's all-country union rather than a sum
   // that can double-count overlapping/disputed source features.
   if (d3) {
-    const land = topojson.merge(source, countries.geometries);
+    const land = cleanDissolvedGeometry(topojson.merge(source, countries.geometries));
     const expected = d3.geoArea(land);
     const actual = d3.geoArea(result);
     if (!Number.isFinite(actual) || expected <= 0 ||
@@ -95,6 +112,26 @@ function vertexCount(g) {
   const count = (coordinates) => typeof coordinates[0] === "number" ? 1 :
     coordinates.reduce((n, child) => n + count(child), 0);
   return g.features.reduce((n, f) => n + count(f.geometry.coordinates), 0);
+}
+
+// The test and runtime share the exact acceptance policy. Never publish
+// empty continents, invalid rings, or major spherical area loss.
+export function selectContinentFrame(original, f, d3) {
+  const missingLand = !f.geojson || original.features.some((source) => {
+    const candidate = f.geojson?.features.find((g) => g.id === source.id);
+    const geometry = candidate?.geometry;
+    const polygons = geometry?.type === "Polygon" ? [geometry.coordinates] :
+      geometry?.type === "MultiPolygon" ? geometry.coordinates : [];
+    if (!polygons.length || polygons.some((p) => !p.length || !p.every(hasValidRing)))
+      return true;
+    if (!d3) return false;
+    const area = d3.geoArea(candidate), expected = d3.geoArea(source);
+    return !Number.isFinite(area) || area <= expected * 0.5 || area >= expected * 1.5;
+  });
+  return f.invalidGroups || missingLand
+    ? { ...f, geojson: original, vertices: vertexCount(original),
+        sourceVertices: vertexCount(original), continentSourceFallback: true }
+    : f;
 }
 
 // Independent tier, worker and bounded LOD cache. Publication is gated by the
@@ -114,18 +151,7 @@ export function createContinentLayer({ source, resolution, topojson, d3,
   };
   const publish = (f) => {
     if (disposed) return;
-    // Source fallback is safer than publishing an invalid coarse geometry.
-    const missingLand = !f.geojson || original.features.some((source) => {
-      const candidate = f.geojson?.features.find((g) => g.id === source.id);
-      if (!candidate?.geometry?.coordinates?.length) return true;
-      if (!d3) return false;
-      const area = d3.geoArea(candidate), expected = d3.geoArea(source);
-      return !Number.isFinite(area) || area <= expected * 0.5 || area >= expected * 1.5;
-    });
-    frame = f.invalidGroups || missingLand
-      ? { ...f, geojson: original, vertices: vertexCount(original),
-          sourceVertices: vertexCount(original), continentSourceFallback: true }
-      : f;
+    frame = selectContinentFrame(original, f, d3);
     onChange();
   };
   const query = (level) => {

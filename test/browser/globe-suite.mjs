@@ -395,7 +395,9 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await tier("continent");
     expect((await state(page)).requests).toBe(s.requests);
     expect(s.requests).toBeGreaterThanOrEqual(before);
+    await openSettings(page);
     await page.locator("#mode").selectOption("original");
+    await expect(globe(page)).toHaveAttribute("data-mode", "original");
     await expect(globe(page)).toHaveAttribute("data-rendered-tier", "continent");
     await expect(globe(page)).toHaveAttribute("data-minimap-tier", "continent");
     await page.locator("#mode").selectOption("liquid-globe");
@@ -421,6 +423,12 @@ export function registerGlobeSuite(test, expect, { entry }) {
     near((await state(page)).scale / (await state(page)).initial, 0.25);
     await atlasView(page, [0, -20, 0], 2);
     await tier("country");
+    await atlasView(page, [0, -20, 0], 0.4);
+    await tier("continent");
+    await openSettings(page);
+    const dataSource = page.locator("#data-source");
+    if (await dataSource.getAttribute("open") === null)
+      await dataSource.locator("summary").click();
     await page.locator("#atlas").selectOption("fixture");
     await ready(page);
     await expect(globe(page)).toHaveAttribute("data-rendered-tier", "country");
