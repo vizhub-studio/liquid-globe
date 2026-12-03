@@ -7,6 +7,7 @@ export function createGlobeInteraction({
   update,
   onActive = () => {},
   getSensitivity = () => ({ zoom: 1 }),
+  getMinZoom = () => 0.6,
   onStart = () => {},
   setTimer = setTimeout,
   clearTimer = clearTimeout,
@@ -27,7 +28,7 @@ export function createGlobeInteraction({
       onActive(next);
     }
   };
-  const clamp = (s, base) => Math.max(base * 0.6, Math.min(base * 64, s));
+  const clamp = (s, base) => Math.max(base * getMinZoom(), Math.min(base * 64, s));
   const distance = () => {
     const [a, b] = pointers.values();
     return Math.hypot(a.x - b.x, a.y - b.y);
