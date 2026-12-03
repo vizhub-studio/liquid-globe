@@ -20,6 +20,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
         return (
           document.querySelector("#status").dataset.phase === "ready" &&
           d.mode === "liquid-globe" &&
+          d.requestedTier === d.renderedTier &&
           Math.abs(Number(d.renderedLevel) - Number(d.targetLevel)) < 0.001 &&
           !!d.rotation &&
           Number(d.scale) > 0 &&
@@ -356,13 +357,95 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await ready(page);
     await expect(globe(page)).toHaveAttribute("data-rendered-level", "12");
   });
+  test("continent rollup follows wheel, pinch and keyboard; minimap and original mode agree", async ({ page }, testInfo) => {
+    test.setTimeout(180000);
+    await page.goto(entry + "?atlas=110m&smooth=0");
+    await ready(page);
+    const tier = async (expected) => {
+      await ready(page);
+      await expect(globe(page)).toHaveAttribute("data-requested-tier", expected);
+      await expect(globe(page)).toHaveAttribute("data-rendered-tier", expected);
+      await expect(globe(page)).toHaveAttribute("data-minimap-tier", expected);
+      await expect(globe(page)).toHaveAttribute("data-continent-error", "");
+      expect((await state(page)).vertices).toBeGreaterThan(0);
+    };
+    await tier("continent");
+    await openSettings(page);
+    await manual(page, 4.2);
+    await tier("country");
+    await page.screenshot({ path: testInfo.outputPath("country-tier.png") });
+    const box = await globe(page).boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 300);
+    await tier("continent");
+    expect((await state(page)).level).toBeLessThan(4.2);
+    await page.screenshot({ path: testInfo.outputPath("continent-tier.png") });
+    const before = (await state(page)).requests;
+    await atlasView(page, [25, -10, 0], 0.4);
+    await tier("continent");
+    const s = await state(page);
+    await page.evaluate(() => {
+      const el = document.querySelector("#globe");
+      globalThis.globeDebug.setView({
+        rotation: [55, -10, 0], scale: Number(el.dataset.scale),
+      });
+    });
+    await expect.poll(async () => (await state(page)).rotation).toEqual([55, -10, 0]);
+    await tier("continent");
+    expect((await state(page)).requests).toBe(s.requests);
+    expect(s.requests).toBeGreaterThanOrEqual(before);
+    await page.locator("#mode").selectOption("original");
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "continent");
+    await expect(globe(page)).toHaveAttribute("data-minimap-tier", "continent");
+    await page.locator("#mode").selectOption("liquid-globe");
+    await tier("continent");
+    await atlasView(page, [0, -20, 0], 0.75);
+    await tier("continent");
+    await pointer(page, "pointerdown", 1, x - 40, y);
+    await pointer(page, "pointerdown", 2, x + 40, y);
+    await pointer(page, "pointermove", 1, x - 90, y);
+    await pointer(page, "pointermove", 2, x + 90, y);
+    await pointer(page, "pointerup", 1, x - 90, y);
+    await pointer(page, "pointerup", 2, x + 90, y);
+    await tier("country");
+    // Reversal plus keyboard zoom-out must not republish the wrong tier.
+    await globe(page).focus();
+    await page.keyboard.down("KeyC");
+    try {
+      await expect(globe(page)).toHaveAttribute("data-requested-tier", "continent", {timeout: 15000});
+    } finally { await page.keyboard.up("KeyC"); }
+    await tier("continent");
+    await atlasView(page, [0, -20, 0], 0.25);
+    await tier("continent");
+    near((await state(page)).scale / (await state(page)).initial, 0.25);
+    await atlasView(page, [0, -20, 0], 2);
+    await tier("country");
+    await page.locator("#atlas").selectOption("fixture");
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "country");
+    await expect(globe(page)).toHaveAttribute("data-continent-error", "");
+  });
+
+  test("URL pin below the country floor selects the continent tier", async ({page}) => {
+    test.setTimeout(180000);
+    await page.goto(entry + "?atlas=110m&smooth=0&lod=3");
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "continent");
+    await expect(globe(page)).toHaveAttribute("data-rendered-level", "3");
+    await atlasView(page, [0, -20, 0], 3);
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-rendered-level", "3");
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "continent");
+  });
+
   test("default real atlas loads, reduces geometry and matches full-detail pixels across views", async ({
     page,
   }) => {
     test.slow();
     await page.goto(entry + "?smooth=0");
     await ready(page);
-    await manual(page, 4);
+    await manual(page, 4.2);
     const a = await state(page);
     expect(a.source).toBeGreaterThan(1000);
     expect(a.vertices).toBeLessThan(a.source);
@@ -690,7 +773,7 @@ export function registerGlobeSuite(test, expect, { entry }) {
       }));
     await page.goto(entry + "?atlas=110m&smooth=0");
     await ready(page);
-    await manual(page, 4);
+    await manual(page, 4.2);
     const coarse = await read();
     expect(coarse.hidden).toBeGreaterThan(0);
     await manual(page, 19);
