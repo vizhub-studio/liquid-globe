@@ -15,8 +15,6 @@ const aliases = {
   XKX: "Europe", XKS: "Europe", XNC: "Asia", XSL: "Africa",
   XWS: "Africa", SML: "Africa", SDS: "Africa", PSX: "Asia",
   SAH: "Africa", KOS: "Europe", CYN: "Asia", SOL: "Africa",
-  // Visionscarto adds Gaza and the Kurils to the Natural Earth source.
-  XGZ: "Asia", XKZ: "Asia",
 };
 const nameAliases = {
   kosovo: "Europe", northerncyprus: "Asia", ncyprus: "Asia",
@@ -109,13 +107,22 @@ export function createContinentLayer({ source, resolution, topojson, d3,
   const fail = (e) => {
     if (disposed) return;
     error = String(e?.message ?? e);
-    if (!frame) tier = "country";
+    tier = "country";
+    scheduler?.dispose();
+    client?.dispose();
     onChange();
   };
   const publish = (f) => {
     if (disposed) return;
     // Source fallback is safer than publishing an invalid coarse geometry.
-    frame = f.invalidGroups || !f.geojson
+    const missingLand = !f.geojson || original.features.some((source) => {
+      const candidate = f.geojson?.features.find((g) => g.id === source.id);
+      if (!candidate?.geometry?.coordinates?.length) return true;
+      if (!d3) return false;
+      const area = d3.geoArea(candidate), expected = d3.geoArea(source);
+      return !Number.isFinite(area) || area <= expected * 0.5 || area >= expected * 1.5;
+    });
+    frame = f.invalidGroups || missingLand
       ? { ...f, geojson: original, vertices: vertexCount(original),
           sourceVertices: vertexCount(original), continentSourceFallback: true }
       : f;
@@ -125,7 +132,7 @@ export function createContinentLayer({ source, resolution, topojson, d3,
     if (scheduler && scheduler.target !== level) void scheduler.select(level);
   };
   const select = (raw, pinned = false) => {
-    tier = error && !frame ? "country" : geographyTier(raw, tier, pinned);
+    tier = error ? "country" : geographyTier(raw, tier, pinned);
     desired = continentLevel(raw);
     if (tier === "continent") query(desired);
     return tier;
