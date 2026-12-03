@@ -147,11 +147,44 @@ still limitations; D3 samples do not prove global spherical validity.
 
 Rotation changes only the D3 projection. Geometry requests depend on zoom
 or the manual LOD control, not rotation. LOD follows the rendered camera scale
-in quantized 0.1-level increments. The slider sets the base LOD at 1x zoom;
-the globe and minimap share a minimum rendered LOD of 4.2, regardless of zoom
-or slider setting. The clamp leaves the existing zoom-to-LOD curve above the
-floor unchanged. This demo-specific floor reduces premature country loss but
-is not a general feature-preservation or measured pixel-error guarantee. Global reconstruction is completion-throttled: one
+in quantized 0.1-level increments. The slider sets the base LOD at 1x zoom. For the bundled 50m and 110m
+Visionscarto atlases, the globe and minimap share a semantic continent/country
+tier. Country queries retain their existing 4.2 floor and maximum 19.
+The initial tier uses raw camera LOD: below 4.2 is continent; after entry to
+country mode, zooming out switches below 4.1, and zooming in restores countries
+at 4.2. URL pins choose the exact tier without hysteresis. Continent queries
+are quantized to tenths and clamped to [0, 4.2]; the camera can zoom out to
+0.25x fitted scale for bundled atlases. The default base LOD of 4 therefore
+starts in continent mode; zoom in to see countries. Arbitrary local files
+and the regression fixture retain the existing 4.2 country floor and 0.6x
+minimum camera scale. These thresholds are provisional, not measured
+pixel-error guarantees.
+
+The continent source is dissolved once per atlas load using
+`topojson.merge` over groups of source country arcs; it is never unioned
+per animation frame. Classification is vendored from Natural Earth 5.1.2
+Admin-0 countries and supplementary map units (public domain), joined
+primarily through the atlas three-letter code and otherwise numeric IDs
+or normalized source names. Country-level classifications take precedence:
+Russia is Europe, Turkey and Kazakhstan are Asia, and whole countries
+with overseas components are not geographically split. The source
+"Seven seas (open ocean)" records are assigned to Antarctica (SGS, ATF,
+HMD), Asia (IOT, MDV), or Africa (SHN, SYC, MUS). This is a semantic
+country rollup, not a physical-geographic continental boundary dataset.
+Unmapped countries or a failed union-area check disable continent mode
+without silently dropping land.
+
+A second bounded worker/scheduler prewarms and reconstructs the dissolved
+geometry independently from the country tier. Only the currently selected
+tier can be displayed; the last valid country geometry remains visible
+until continent data is available. Both the main globe and minimap use the
+same selected continent frame; regional borders and country quadtree
+overlays are disabled in continent mode. Invalid coarse results or major
+continent area loss fall back to the complete dissolved source, and
+worker failure falls back to countries. Original mode also selects the
+appropriate undetailed tier. Diagnostics report raw/requested/rendered LOD,
+requested/rendered tier, continent source fallback and errors. Source changes
+dispose both workers and caches. Global reconstruction is completion-throttled: one
 active query runs to completion and publishes its frame, while newer targets
 overwrite a single pending level. The newest target starts immediately after
 completion if it differs from the rendered level. There is no debounce or

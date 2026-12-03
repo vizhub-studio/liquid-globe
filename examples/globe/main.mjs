@@ -1,3 +1,5 @@
+import { createContinentLayer, CONTINENT_MIN_ZOOM } from "./continents.mjs";
+import { rawLevelForZoom, quantizeAutoLevel, MAX_LEVEL as MAX_GEOMETRY_LEVEL } from "./lod.mjs";
 import { orthographicViewCone } from "./cull.mjs";
 import {
   createGeographicFocus,
@@ -12,7 +14,7 @@ import {
   resizedView,
 } from "./interaction.mjs";
 import { createCamera } from "./physics.mjs";
-import { MIN_AUTO_LEVEL, levelForZoom, createLatestGeometry } from "./lod.mjs";
+import { MIN_AUTO_LEVEL, createLatestGeometry } from "./lod.mjs";
 import { createGlobeRenderer, subdivisionPulseAlpha } from "./map.mjs";
 import { createMinimapRenderer } from "./minimap.mjs";
 import { GlobeWorkerClient } from "./client.mjs";
@@ -80,6 +82,7 @@ const camera = createCamera({
   damping: nav.damping,
 });
 let original,
+  continent,
   minimapFrame,
   frame,
   client,
@@ -147,16 +150,35 @@ function setStatus(text, phase) {
   status.textContent = text;
   status.dataset.phase = phase;
 }
+const bundledAtlas = () => !selectedFile && ["50m", "110m"].includes(sourceName);
+const desiredTier = () => continent?.tier ?? "country";
+const renderedTier = () => desiredTier() === "continent" &&
+  ($("mode").value === "original" ? continent?.original : continent?.frame?.geojson)
+  ? "continent" : "country";
+const activeFrame = () => renderedTier() === "continent" ? continent?.frame : frame;
+const activeTarget = () => desiredTier() === "continent" ? continent?.target : latest?.target;
+function syncTierStatus() {
+  if (!ready || desiredTier() !== "continent") return;
+  const originalMode = $("mode").value === "original";
+  const complete = originalMode ? !!continent.original : continent.frame?.level === continent.target;
+  if (complete) {}
+  setStatus(complete ? "Ready · continents · LOD " + continent.target : "Preparing continents…",
+    complete ? "ready" : "loading");
+}
 function diagnostics() {
+  const frame = activeFrame();
   const qt = draw.quadtreeStats();
   const reduction = frame?.sourceVertices
     ? 100 * (1 - frame.vertices / frame.sourceVertices)
     : 0;
   $("diagnostics").textContent = [
     "Requested LOD: " +
-      (latest?.target ?? "—") +
+      (activeTarget() ?? "—") +
       " | rendered: " +
       (frame?.level ?? "—"),
+    "Geography tier: " + desiredTier() + " | rendered: " + renderedTier() +
+      (continent?.error ? " | continent fallback: " + continent.error : ""),
+    "Raw LOD: " + (ready ? rawLevelForView().toFixed(2) : "—"),
     "Effective LOD(s): " + (frame?.effectiveLevels?.join(", ") || "—"),
     "Vertices: " +
       (frame ? frame.vertices + " / " + frame.sourceVertices : "—") +
@@ -261,7 +283,13 @@ function diagnostics() {
     interacting: String(state.interacting),
     requests: String(requests),
     renderedLevel: String(frame?.level ?? ""),
-    targetLevel: String(latest?.target ?? ""),
+    targetLevel: String(activeTarget() ?? ""),
+    requestedTier: desiredTier(),
+    renderedTier: renderedTier(),
+    minimapTier: renderedTier(),
+    rawLevel: ready ? String(rawLevelForView()) : "",
+    continentError: continent?.error ?? "",
+    continentSourceFallback: String(Boolean(continent?.frame?.continentSourceFallback)),
     vertices: String(frame?.vertices ?? ""),
     drawnVertices: String(drawStats?.vertices ?? ""),
     drawMode: drawStats?.mode ?? "cull-only",
@@ -369,18 +397,18 @@ function schedule(dirty = true) {
 function render(refresh, time) {
   {
     const start = performance.now();
-    const activeGeojson =
-      ready && $("mode").value === "original"
-        ? original
-        : ready
-          ? frame?.geojson
-          : null;
-    const minimapGeojson = minimapFrame?.geojson ?? null;
+    const inContinents = renderedTier() === "continent";
+    const visibleOriginal = inContinents ? continent.original : original;
+    const visibleFrame = activeFrame();
+    const activeGeojson = !ready ? null :
+      $("mode").value === "original" ? visibleOriginal : visibleFrame?.geojson;
+    const minimapGeojson = inContinents ? activeGeojson : minimapFrame?.geojson ?? null;
     const viewState = { ...state, viewCone: orthographicViewCone(state) };
     if (refresh) {
       subdivisionDisplayEnabled =
         ready &&
         Boolean(activeGeojson) &&
+        !inContinents &&
         !selectedFile &&
         sourceName !== "fixture";
       focus = subdivisionDisplayEnabled
@@ -424,15 +452,15 @@ function render(refresh, time) {
         loadingPulseAlpha: pulseAlpha,
         // Cheap path (no glow) while the camera is moving or being driven.
         interacting: state.interacting || moving,
-        showQuadtree: $("show-quadtree").checked,
+        showQuadtree: !inContinents && $("show-quadtree").checked,
         quadtreeLevel:
           $("mode").value === "original"
             ? Number.MAX_SAFE_INTEGER
             : (frame?.level ?? 0),
       },
       activeGeojson,
-      original,
-      quadtree,
+      visibleOriginal,
+      inContinents ? [] : quadtree,
       overlays,
     );
     drawStats = drawn.stats;
@@ -450,20 +478,42 @@ function render(refresh, time) {
     if (refresh) diagnostics();
   }
 }
+function pinnedLevel() {
+  const p = new URLSearchParams(location.search).get("lod");
+  if (p !== null && p.trim() !== "" && Number.isFinite(Number(p)))
+    return Math.max(0, Math.min(MAX_GEOMETRY_LEVEL, Number(p)));
+}
+function rawLevelForView() {
+  const pinned = pinnedLevel();
+  if (pinned !== undefined) return pinned;
+  const base = Number($("level").value);
+  const ratio = state.initialScale > 0 ? state.scale / state.initialScale : 1;
+  return rawLevelForZoom(base, ratio);
+}
 function targetLevelForView() {
-  const targetLevel = Number($("level").value),
-    zoomRatio = state.initialScale > 0 ? state.scale / state.initialScale : 1;
-  return levelForZoom(targetLevel, zoomRatio);
+  return quantizeAutoLevel(Math.max(MIN_AUTO_LEVEL,
+    Math.min(MAX_GEOMETRY_LEVEL, rawLevelForView())));
 }
 function requestLevel() {
-  if (!ready || !latest || $("mode").value === "original") return;
-  const targetLevel = Number($("level").value),
-    level = targetLevelForView();
+  if (!ready || !latest) return;
+  const targetLevel = Number($("level").value);
   $("level-value").value = targetLevel;
   $("level-value").textContent = targetLevel;
+  continent?.select(rawLevelForView(), pinnedLevel() !== undefined);
+  if (desiredTier() === "continent") {
+    syncTierStatus();
+    return;
+  }
+  if ($("mode").value === "original") {
+    setStatus("Original geometry", "ready");
+    return;
+  }
+  const level = targetLevelForView();
   if (latest.target !== level) {
     setStatus("Refining geometry…", "loading");
     void latest.select(level);
+  } else if (frame?.level === level) {
+    setStatus("Ready · countries · LOD " + level, "ready");
   }
 }
 function update(patch, { near = false } = {}) {
@@ -490,6 +540,7 @@ function update(patch, { near = false } = {}) {
   schedule();
 }
 const gesture = createGlobeInteraction({
+  getMinZoom: () => bundledAtlas() ? CONTINENT_MIN_ZOOM : 0.6,
   getState: goalView,
   getRenderedState: () => {
     advanceCamera();
@@ -579,6 +630,7 @@ async function init() {
   draw.cancelQuadtree();
   const id = ++epoch;
   ready = false;
+  camera.setLimits({ zMin: Math.log(bundledAtlas() ? CONTINENT_MIN_ZOOM : 0.6) });
   regional.reset();
   frame = undefined;
   minimapFrame = undefined;
@@ -588,6 +640,8 @@ async function init() {
   requests = 0;
   atlasBytes = 0;
   latest?.dispose();
+  continent?.dispose();
+  continent = undefined;
   client?.dispose();
   abort?.abort();
   abort = new AbortController();
@@ -627,6 +681,21 @@ async function init() {
       original = undefined;
       throw new Error("Expected polygon countries");
     }
+    if (bundledAtlas() && source.type === "Topology") {
+      continent = createContinentLayer({
+        source, resolution: sourceName, topojson: globalThis.topojson, d3: globalThis.d3,
+        createClient: () => new GlobeWorkerClient(new Worker(
+          new URL("./worker.mjs", import.meta.url), { type: "module" })),
+        createScheduler: createLatestGeometry,
+        onRequest: () => { if (id === epoch && !disposed) requests++; },
+        onChange: () => {
+          if (id !== epoch || disposed || !ready) return;
+          if (continent?.error && desiredTier() === "country") requestLevel();
+          else syncTierStatus();
+          schedule();
+        },
+      });
+    }
     focusResolver.setCountries(original.features);
     schedule();
     setStatus("Preparing spherical geometry…", "loading");
@@ -645,7 +714,9 @@ async function init() {
         return current.query(l);
       },
       onFrame: (f) => {
+        if (id !== epoch || disposed) return;
         frame = f;
+        if (desiredTier() === "continent") { syncTierStatus(); schedule(); return; }
         if ($("mode").value === "liquid-globe")
           setStatus(
             (f.level === latest.target ? "Ready" : "Refining geometry…") +
@@ -664,15 +735,16 @@ async function init() {
         schedule();
       },
       onError: (e) => {
-        if ($("mode").value === "liquid-globe") error(e);
+        if (desiredTier() === "country" && $("mode").value === "liquid-globe") error(e);
       },
     });
     const mini = await current.query(MIN_AUTO_LEVEL);
     if (id !== epoch || disposed) return;
     minimapFrame = mini;
+    frame = mini;
     ready = true;
     if ($("mode").value === "original") setStatus("Original geometry", "ready");
-    else requestLevel();
+    requestLevel();
     schedule();
   } catch (e) {
     if (id === epoch && !disposed && e.name !== "AbortError") error(e);
@@ -699,9 +771,8 @@ $("mode").addEventListener("change", () => {
             ? " · source fallback/invalid coarse geometry"
             : ""),
         frame.level === latest?.target ? "ready" : "loading",
-      );
-    requestLevel();
-  }
+      );  }
+  requestLevel();
   schedule();
 });
 $("level").addEventListener("input", () => {
@@ -764,6 +835,8 @@ window.addEventListener(
     regional.reset();
     geometryCache.dispose();
     latest?.dispose();
+  continent?.dispose();
+  continent = undefined;
     client?.dispose();
     detach();
     detachKeyboard();

@@ -33,6 +33,11 @@ export function quantizeAutoLevel(level) {
 }
 // The slider controls the base LOD at 1x; zoom cannot lower the rendered LOD
 // below the demo floor. Quantize only after clamping the continuous level.
+export function rawLevelForZoom(baseLevel, zoomRatio) {
+  if (!Number.isFinite(baseLevel) || !Number.isFinite(zoomRatio) || zoomRatio <= 0)
+    throw new Error("Invalid globe LOD or zoom ratio");
+  return baseLevel + Math.log2(zoomRatio);
+}
 export function levelForZoom(baseLevel, zoomRatio) {
   if (
     !Number.isFinite(baseLevel) ||
