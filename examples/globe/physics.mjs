@@ -176,6 +176,9 @@ export function createCamera({
         hi[1] = next.latMax;
       }
       clampGoal();
+      // A source switch can tighten the zoom floor while the camera is idle.
+      // Clamp the rendered position immediately, not just its spring target.
+      wall(2);
     },
     advance(dt) {
       if ((input[0] || input[1]) && !latMode) takeLateral();
