@@ -1,6 +1,6 @@
 # Landmass rollup at extreme zoom-out
 
-Status: planned; follow-up to merged PR #77 (continent LOD).
+Status: implemented in PR #78; automated validation and visual calibration tracked separately. Follow-up to merged PR #77 (continent LOD).
 
 ## Goal
 
@@ -33,4 +33,4 @@ Expected touchpoints: examples/globe/continents.mjs (or shared geography/land mo
 
 ## Delivery
 
-One independent implementation PR against main. This initial commit records scope only; implementation and tests remain outstanding.
+One independent implementation PR against main. The land dissolve and tier policy, shared controller, both runtimes, documentation, and Node/browser regression coverage are implemented. The original dissolved land remains visible during initialization and is the fallback for invalid reconstruction or worker failure. The third worker is lazy and source-scoped; the active land frame cache holds three levels. CI results must be checked against the final head. Physical mobile-device calibration and before/after performance benchmarks remain separate validation tasks; no performance improvement is claimed.
