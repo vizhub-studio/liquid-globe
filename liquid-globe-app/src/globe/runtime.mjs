@@ -886,6 +886,8 @@ export function mountGlobe(root) {
     const id = ++epoch;
     ready = false;
     camera.setLimits({ zMin: Math.log(bundledAtlas() ? LAND_MIN_ZOOM : 0.6) });
+    syncState();
+    gesture.rebase();
     regional.reset();
     frame = undefined;
     minimapFrame = undefined;
