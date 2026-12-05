@@ -148,16 +148,18 @@ still limitations; D3 samples do not prove global spherical validity.
 Rotation changes only the D3 projection. Geometry requests depend on zoom
 or the manual LOD control, not rotation. LOD follows the rendered camera scale
 in quantized 0.1-level increments. The slider sets the base LOD at 1x zoom. For the bundled 50m and 110m
-Visionscarto atlases, the globe and minimap share a semantic continent/country
+Visionscarto atlases, the globe and minimap share a semantic land/continent/country
 tier. Country queries retain their existing 4.2 floor and maximum 19.
-The initial tier uses raw camera LOD: below 4.2 is continent; after entry to
-country mode, zooming out switches below 4.1, and zooming in restores countries
-at 4.2. URL pins choose the exact tier without hysteresis. Continent queries
-are quantized to tenths and clamped to [0, 4.2]; the camera can zoom out to
-0.25x fitted scale for bundled atlases. The default base LOD of 4 therefore
-starts in continent mode; zoom in to see countries. Arbitrary local files
-and the regression fixture retain the existing 4.2 country floor and 0.6x
-minimum camera scale. These thresholds are provisional, not measured
+Initial and URL-pinned selection uses raw camera LOD: below 2.0 is land,
+2.0 to below 4.2 is continent, and 4.2 or above is country. During zoom,
+country exits below 4.1 and returns at 4.2; continent exits to land below
+1.9 and returns at 2.0. Direct jumps across both thresholds select the final
+tier. Land queries are quantized to tenths and clamped to [0, 2.0];
+continent queries retain [0, 4.2]. Bundled atlases can zoom out to
+0.0625x fitted scale (previously 0.25x). With default base LOD 4, the
+globe starts in continent mode and reaches land LOD 0 at the minimum.
+Arbitrary local files and the regression fixture retain the existing 4.2
+country floor and 0.6x minimum camera scale. These thresholds are provisional, not measured
 pixel-error guarantees.
 
 The continent source is dissolved once per atlas load using
@@ -174,17 +176,34 @@ country rollup, not a physical-geographic continental boundary dataset.
 Unmapped countries or a failed union-area check disable continent mode
 without silently dropping land.
 
-A second bounded worker/scheduler prewarms and reconstructs the dissolved
-geometry independently from the country tier. Only the currently selected
-tier can be displayed; the last valid country geometry remains visible
-until continent data is available. Both the main globe and minimap use the
-same selected continent frame; regional borders and country quadtree
-overlays are disabled in continent mode. Invalid coarse results or major
-continent area loss fall back to the complete dissolved source, and
-worker failure falls back to countries. Original mode also selects the
-appropriate undetailed tier. Diagnostics report raw/requested/rendered LOD,
-requested/rendered tier, continent source fallback and errors. Source changes
-dispose both workers and caches. Global reconstruction is completion-throttled: one
+Land uses a single MultiPolygon feature with stable ID `land`. The
+all-country union already used for continent coverage validation is shared
+within the source lifecycle, and is computed directly from original shared
+TopoJSON arcs, not by combining reconstructed continent GeoJSON. Internal
+country and continent boundaries disappear; disconnected land and valid
+holes remain separate. No water gaps are bridged. The land union does not
+depend on country classification.
+
+A second bounded worker/scheduler prewarms and reconstructs continent
+geometry independently from the country tier. A third is created lazily
+near the land transition or at a land pin, with an independent three-level
+cache. Inactive tiers do not accept new targets; in-flight work may complete
+into their own caches. Only the current tier can supply its frame, with
+continent/country fallback while a valid land source is unavailable. The
+original dissolved land is available while the worker builds. Invalid land
+reconstruction or a land worker failure falls back to the valid land union.
+Land validation checks spherical area, ring integrity, and the area and
+approximate location of major disconnected components; small islands may
+collapse under the existing tree-native policy. These sampled checks are
+not a proof of all spherical topology. Classification errors affect only
+continents when the all-country union is valid.
+
+Main globe and minimap use the same selected rollup geometry in both
+original and progressive modes. Regional borders and country quadtree
+overlays are suppressed while a rollup is selected. Diagnostics include
+requested/rendered tier, raw/requested/rendered LOD, land and continent
+source fallback and errors, vertices and timing. Source changes dispose
+all workers and caches. Global reconstruction is completion-throttled: one
 active query runs to completion and publishes its frame, while newer targets
 overwrite a single pending level. The newest target starts immediately after
 completion if it differs from the rendered level. There is no debounce or
