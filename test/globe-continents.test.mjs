@@ -6,6 +6,7 @@ import * as d3 from "d3";
 import {
   CONTINENTS, continentForCountry, geographyTier, continentLevel,
   dissolveContinents, createContinentLayer, selectContinentFrame,
+  dissolveLand, selectLandFrame, createGeographyLayer, landLevel, LAND_MIN_ZOOM,
 } from "../examples/globe/continents.mjs";
 import { rawLevelForZoom, levelForZoom, createLatestGeometry } from "../examples/globe/lod.mjs";
 import { createGlobeGeometry, vertexCount } from "../examples/globe/geometry.mjs";
@@ -280,6 +281,176 @@ for (const resolution of ["110m", "50m"]) {
               resolution + " " + feature.id + " LOD " + level);
           }
       }
+    }
+  });
+}
+
+test("three-tier hysteresis, exact pins and direct camera jumps", () => {
+  assert.equal(rawLevelForZoom(4, LAND_MIN_ZOOM), 0);
+  assert.equal(geographyTier(1.99), "land");
+  assert.equal(geographyTier(2), "continent");
+  assert.equal(geographyTier(1.9, "continent"), "continent");
+  assert.equal(geographyTier(1.899, "continent"), "land");
+  assert.equal(geographyTier(1.99, "land"), "land");
+  assert.equal(geographyTier(2, "land"), "continent");
+  assert.equal(geographyTier(1.9, "country", true), "land");
+  assert.equal(geographyTier(0, "country"), "land");
+  assert.equal(geographyTier(5, "land"), "country");
+  assert.equal(geographyTier(4.15, "land"), "continent");
+  assert.equal(landLevel(1.96), 2);
+  assert.equal(landLevel(-5), 0);
+  assert.equal(landLevel(4), 2);
+  assert.throws(() => landLevel(NaN));
+});
+
+test("land union removes cross-continent arcs and requires no classifications", () => {
+  const source = adjacent("ZZZ");
+  delete source.objects.countries.geometries[1].id;
+  const before = JSON.stringify(source);
+  const land = dissolveLand(source, topojson, d3);
+  assert.equal(land.features.length, 1);
+  const f = land.features[0];
+  assert.equal(f.id, "land");
+  assert.equal(shared(f.geometry), false);
+  assert.equal(f.geometry.coordinates.length, 1);
+  assert.ok(d3.geoContains(f, [1,1]));
+  assert.ok(d3.geoContains(f, [3,1]));
+  assert.ok(!d3.geoContains(f, [6,1]));
+  assert.equal(JSON.stringify(source), before);
+  assert.throws(() => dissolveLand({}, topojson, d3), /requires country TopoJSON/);
+});
+
+test("land validation preserves major disconnected components and holes", () => {
+  const source = {
+    type: "Topology", objects: { countries: { type: "GeometryCollection", geometries: [
+      {type: "MultiPolygon", arcs: [[[0],[1]],[[2]],[[3]]]},
+    ]}}, arcs: [
+      [[0,0],[0,20],[20,20],[20,0],[0,0]],
+      [[3,3],[6,3],[6,6],[3,6],[3,3]],
+      [[40,0],[40,10],[50,10],[50,0],[40,0]],
+      [[70,0],[70,1],[71,1],[71,0],[70,0]],
+    ],
+  };
+  const original = dissolveLand(source, topojson, d3);
+  const feature = original.features[0];
+  assert.equal(feature.geometry.coordinates.length, 3);
+  assert.ok(!d3.geoContains(feature, [4,4]));
+  assert.ok(d3.geoContains(feature, [45,5]));
+  const result = coordinates => ({ level: 1, geojson: { ...original, features: [
+    {...feature, geometry: {...feature.geometry, coordinates}},
+  ]}});
+  const polygons = feature.geometry.coordinates;
+  const big = polygons.filter(coordinates => d3.geoArea({type:"Polygon",coordinates}) > 0.01);
+  const valid = result(big);
+  assert.equal(selectLandFrame(original, valid, d3), valid);
+  const bad = result(big.filter(coordinates => !d3.geoContains({type:"Polygon",coordinates}, [45,5])));
+  assert.equal(selectLandFrame(original, bad, d3).landSourceFallback, true);
+  assert.equal(selectLandFrame(original, bad, d3).geojson, original);
+});
+
+function geographySetup(source = adjacent()) {
+  const clients = [], changes = [];
+  const layer = createGeographyLayer({
+    source, resolution: "50m", topojson, d3, createScheduler: createLatestGeometry,
+    createClient: () => {
+      const client = { init: deferred(), queries: [], closed: false };
+      clients.push(client);
+      return {
+        init: original => { client.original = original; return client.init.promise; },
+        query: level => {
+          const q = { ...deferred(), level };
+          client.queries.push(q);
+          return q.promise;
+        },
+        dispose: () => { client.closed = true; },
+      };
+    },
+    onChange: () => changes.push(layer.tier),
+  });
+  const resolve = (client, q) => q.resolve({level: q.level, geojson: client.original,
+    vertices: 10, sourceVertices: 20});
+  return {layer, clients, changes, resolve};
+}
+
+test("land source, independent cached frames, reversal and teardown", async () => {
+  const {layer, clients, changes, resolve} = geographySetup();
+  layer.select(3);
+  await turn();
+  const continent = clients[0];
+  continent.init.resolve({});
+  await turn();
+  resolve(continent, continent.queries[0]);
+  await turn();
+  assert.equal(layer.renderedTier(), "continent");
+  layer.select(1);
+  await turn();
+  const land = clients[1];
+  assert.equal(layer.renderedTier(true), "land");
+  assert.equal(layer.renderedTier(), "land"); // valid original while preparing
+  land.init.resolve({});
+  await turn();
+  const q = land.queries[0];
+  layer.select(5);
+  resolve(land, q);
+  await turn();
+  assert.equal(layer.renderedTier(), "country");
+  layer.select(1);
+  assert.equal(layer.renderedTier(), "land");
+  assert.equal(layer.frameFor("land").level, 1);
+  assert.equal(land.queries.length, 1);
+  layer.select(0.5);
+  await turn();
+  const n = changes.length;
+  layer.dispose();
+  resolve(land, land.queries[1]);
+  await turn();
+  assert.equal(changes.length, n);
+  assert.ok(clients.every(client => client.closed));
+});
+
+test("classification and land worker failures are isolated", async () => {
+  const source = adjacent("ZZZ");
+  delete source.objects.countries.geometries[1].id;
+  const {layer, clients} = geographySetup(source);
+  layer.select(1);
+  await turn();
+  assert.match(layer.continentError, /Unmapped/);
+  assert.equal(clients.length, 1);
+  clients[0].init.reject(new Error("land worker failed"));
+  await turn();
+  assert.equal(layer.tier, "land");
+  assert.equal(layer.renderedTier(), "land");
+  assert.match(layer.landError, /land worker failed/);
+  assert.equal(layer.frameFor("land").landSourceFallback, true);
+  layer.select(0.5);
+  assert.equal(layer.frameFor("land").level, 0.5);
+  layer.select(3);
+  assert.equal(layer.tier, "country");
+  layer.dispose();
+});
+
+for (const resolution of ["110m", "50m"]) {
+  test("real " + resolution + " land union and progressive reconstruction", async () => {
+    const source = JSON.parse(await readFile(new URL(
+      "../node_modules/visionscarto-world-atlas/world/" + resolution + ".json",
+      import.meta.url), "utf8"));
+    const original = dissolveLand(source, topojson, d3);
+    const continents = dissolveContinents(source, resolution, topojson, d3);
+    assert.ok(vertexCount(original) < vertexCount(continents));
+    assert.ok(Math.abs(d3.geoArea(original) - d3.geoArea(continents)) < d3.geoArea(original) * 0.005);
+    for (const point of [[15,10],[90,50],[-100,40],[-60,-15],[135,-25],[0,-85]])
+      assert.ok(d3.geoContains(original, point), resolution + " " + point);
+    for (const point of [[-140,0],[-30,0],[0,-55]])
+      assert.ok(!d3.geoContains(original, point), resolution + " " + point);
+    const engine = createGlobeGeometry(original, d3);
+    for (const level of [0, 1, 2]) {
+      const result = engine.query(level);
+      const visible = selectLandFrame(original, result, d3).geojson;
+      assert.equal(visible.features[0].id, "land");
+      assert.ok(vertexCount(visible) > 0);
+      for (const point of [[15,10],[90,50],[-100,40],[-60,-15],[135,-25],[0,-85]])
+        assert.ok(d3.geoContains(visible, point) || visible === original,
+          resolution + " LOD " + level + " " + point);
     }
   });
 }
