@@ -429,6 +429,8 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await tier("land");
     near((await state(page)).scale / (await state(page)).initial, 0.0625);
     await page.screenshot({ path: testInfo.outputPath("land-tier.png") });
+    // Canvas interactions close the settings panel in both apps.
+    await openSettings(page);
     await page.locator("#mode").selectOption("original");
     await expect(globe(page)).toHaveAttribute("data-rendered-tier", "land");
     await expect(globe(page)).toHaveAttribute("data-minimap-tier", "land");
