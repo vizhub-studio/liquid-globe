@@ -421,6 +421,27 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await atlasView(page, [0, -20, 0], 0.25);
     await tier("continent");
     near((await state(page)).scale / (await state(page)).initial, 0.25);
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 1200);
+    await tier("land");
+    await expect(globe(page)).toHaveAttribute("data-land-error", "");
+    await atlasView(page, [180, 4, 0], 0.0625);
+    await tier("land");
+    near((await state(page)).scale / (await state(page)).initial, 0.0625);
+    await page.screenshot({ path: testInfo.outputPath("land-tier.png") });
+    await page.locator("#mode").selectOption("original");
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "land");
+    await expect(globe(page)).toHaveAttribute("data-minimap-tier", "land");
+    await page.locator("#mode").selectOption("liquid-globe");
+    await tier("land");
+    await atlasView(page, [0, -85, 0], 0.18);
+    await tier("land");
+    // Rapid reversal across both thresholds, followed by a direct return.
+    await atlasView(page, [0, -20, 0], 2);
+    await atlasView(page, [0, -20, 0], 0.0625);
+    await tier("land");
+    await atlasView(page, [0, -20, 0], 0.25);
+    await tier("continent");
     await atlasView(page, [0, -20, 0], 2);
     await tier("country");
     await atlasView(page, [0, -20, 0], 0.4);
@@ -445,6 +466,29 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await ready(page);
     await expect(globe(page)).toHaveAttribute("data-rendered-level", "3");
     await expect(globe(page)).toHaveAttribute("data-rendered-tier", "continent");
+  });
+
+  test("land pin on 50m atlas survives rotation, resize and source switch", async ({page}) => {
+    test.setTimeout(180000);
+    await page.goto(entry + "?atlas=50m&smooth=0&lod=1");
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "land");
+    await expect(globe(page)).toHaveAttribute("data-minimap-tier", "land");
+    await expect(globe(page)).toHaveAttribute("data-rendered-level", "1");
+    await atlasView(page, [180, 4, 0], 0.0625);
+    await ready(page);
+    const size = page.viewportSize();
+    if (size) await page.setViewportSize({width: size.width + 20, height: size.height + 20});
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "land");
+    await openSettings(page);
+    const source = page.locator("#data-source");
+    if (await source.getAttribute("open") === null) await source.locator("summary").click();
+    await page.locator("#atlas").selectOption("fixture");
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-rendered-tier", "country");
+    expect((await state(page)).scale / (await state(page)).initial).toBeGreaterThanOrEqual(0.6 - 1e-6);
+    await expect(globe(page)).toHaveAttribute("data-land-error", "");
   });
 
   test("default real atlas loads, reduces geometry and matches full-detail pixels across views", async ({
