@@ -297,6 +297,7 @@ export function createContinentLayer({ source, resolution, topojson, d3,
 // Both controllers share the all-country union, not simplified GeoJSON.
 export function createGeographyLayer(options) {
   let union, unionError, land, raw, wanted, disposed = false;
+  let sourceFrame;
   const getLand = () => {
     if (unionError) throw unionError;
     if (!union) {
@@ -339,6 +340,7 @@ export function createGeographyLayer(options) {
     select, renderedTier,
     dispose() { if (disposed) return; disposed = true; continent.dispose(); land?.dispose(); },
     get tier() { return tier(); },
+    get requestedTier() { return wanted ?? "country"; },
     get target() { return tier() === "land" ? landLevel(raw) : continentLevel(raw ?? COUNTRY_THRESHOLD); },
     get continentError() { return continent.error; },
     get landError() { return land?.error ?? (unionError && String(unionError.message ?? unionError)); },
@@ -350,8 +352,11 @@ export function createGeographyLayer(options) {
       const layer = layerFor(id);
       if (layer?.frame) return layer.frame;
       if (id === "land" && layer?.original) {
-        const vertices = vertexCount(layer.original);
-        return { geojson: layer.original, vertices, sourceVertices: vertices };
+        if (sourceFrame?.geojson !== layer.original) {
+          const vertices = vertexCount(layer.original);
+          sourceFrame = { geojson: layer.original, vertices, sourceVertices: vertices };
+        }
+        return sourceFrame;
       }
     },
   };
