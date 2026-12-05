@@ -436,6 +436,24 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await tier("land");
     await atlasView(page, [0, -85, 0], 0.18);
     await tier("land");
+    await atlasView(page, [0, -20, 0], 0.25);
+    await tier("continent");
+    await pointer(page, "pointerdown", 1, x - 35, y);
+    await pointer(page, "pointerdown", 2, x + 35, y);
+    await pointer(page, "pointermove", 1, x - 12, y);
+    await pointer(page, "pointermove", 2, x + 12, y);
+    await pointer(page, "pointerup", 1, x - 12, y);
+    await pointer(page, "pointerup", 2, x + 12, y);
+    await tier("land");
+    await globe(page).focus();
+    await page.keyboard.down("KeyC");
+    try {
+      await expect.poll(async () => {
+        const v = await state(page);
+        return Math.abs(v.scale / v.initial - 0.0625);
+      }, {timeout: 15000}).toBeLessThan(0.0001);
+    } finally { await page.keyboard.up("KeyC"); }
+    await tier("land");
     // Rapid reversal across both thresholds, followed by a direct return.
     await atlasView(page, [0, -20, 0], 2);
     await atlasView(page, [0, -20, 0], 0.0625);
