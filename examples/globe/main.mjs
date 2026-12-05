@@ -1,4 +1,4 @@
-import { createContinentLayer, CONTINENT_MIN_ZOOM } from "./continents.mjs";
+import { createGeographyLayer, LAND_MIN_ZOOM } from "./continents.mjs";
 import { rawLevelForZoom, quantizeAutoLevel, MAX_LEVEL as MAX_GEOMETRY_LEVEL } from "./lod.mjs";
 import { orthographicViewCone } from "./cull.mjs";
 import {
@@ -152,17 +152,18 @@ function setStatus(text, phase) {
 }
 const bundledAtlas = () => !selectedFile && ["50m", "110m"].includes(sourceName);
 const desiredTier = () => continent?.tier ?? "country";
-const renderedTier = () => desiredTier() === "continent" &&
-  ($("mode").value === "original" ? continent?.original : continent?.frame?.geojson)
-  ? "continent" : "country";
-const activeFrame = () => renderedTier() === "continent" ? continent?.frame : frame;
-const activeTarget = () => desiredTier() === "continent" ? continent?.target : latest?.target;
+const renderedTier = () => continent?.renderedTier($("mode").value === "original") ?? "country";
+const activeFrame = () => renderedTier() !== "country" ? continent?.frameFor(renderedTier()) : frame;
+const activeTarget = () => desiredTier() !== "country" ? continent?.target : latest?.target;
 function syncTierStatus() {
-  if (!ready || desiredTier() !== "continent") return;
+  if (!ready || desiredTier() === "country") return;
   const originalMode = $("mode").value === "original";
-  const complete = originalMode ? !!continent.original : continent.frame?.level === continent.target;
+  const selected = desiredTier();
+  const complete = renderedTier() === selected && (originalMode
+    ? !!continent.originalFor(selected)
+    : continent.frameFor(selected)?.level === continent.target);
   if (complete) {}
-  setStatus(complete ? "Ready · continents · LOD " + continent.target : "Preparing continents…",
+  setStatus(complete ? "Ready · " + selected + " · LOD " + continent.target : "Preparing " + selected + "…",
     complete ? "ready" : "loading");
 }
 function diagnostics() {
@@ -177,7 +178,8 @@ function diagnostics() {
       " | rendered: " +
       (frame?.level ?? "—"),
     "Geography tier: " + desiredTier() + " | rendered: " + renderedTier() +
-      (continent?.error ? " | continent fallback: " + continent.error : ""),
+      (continent?.continentError ? " | continent fallback: " + continent.continentError : "") +
+      (continent?.landError ? " | land fallback: " + continent.landError : ""),
     "Raw LOD: " + (ready ? rawLevelForView().toFixed(2) : "—"),
     "Effective LOD(s): " + (frame?.effectiveLevels?.join(", ") || "—"),
     "Vertices: " +
@@ -288,8 +290,10 @@ function diagnostics() {
     renderedTier: renderedTier(),
     minimapTier: renderedTier(),
     rawLevel: ready ? String(rawLevelForView()) : "",
-    continentError: continent?.error ?? "",
-    continentSourceFallback: String(Boolean(continent?.frame?.continentSourceFallback)),
+    continentError: continent?.continentError ?? "",
+    landError: continent?.landError ?? "",
+    landSourceFallback: String(Boolean(continent?.landSourceFallback)),
+    continentSourceFallback: String(Boolean(continent?.continentSourceFallback)),
     vertices: String(frame?.vertices ?? ""),
     drawnVertices: String(drawStats?.vertices ?? ""),
     drawMode: drawStats?.mode ?? "cull-only",
@@ -397,18 +401,18 @@ function schedule(dirty = true) {
 function render(refresh, time) {
   {
     const start = performance.now();
-    const inContinents = renderedTier() === "continent";
-    const visibleOriginal = inContinents ? continent.original : original;
+    const inRollup = renderedTier() !== "country";
+    const visibleOriginal = inRollup ? continent.originalFor(renderedTier()) : original;
     const visibleFrame = activeFrame();
     const activeGeojson = !ready ? null :
       $("mode").value === "original" ? visibleOriginal : visibleFrame?.geojson;
-    const minimapGeojson = inContinents ? activeGeojson : minimapFrame?.geojson ?? null;
+    const minimapGeojson = inRollup ? activeGeojson : minimapFrame?.geojson ?? null;
     const viewState = { ...state, viewCone: orthographicViewCone(state) };
     if (refresh) {
       subdivisionDisplayEnabled =
         ready &&
         Boolean(activeGeojson) &&
-        !inContinents &&
+        desiredTier() === "country" && !inRollup &&
         !selectedFile &&
         sourceName !== "fixture";
       focus = subdivisionDisplayEnabled
@@ -452,7 +456,7 @@ function render(refresh, time) {
         loadingPulseAlpha: pulseAlpha,
         // Cheap path (no glow) while the camera is moving or being driven.
         interacting: state.interacting || moving,
-        showQuadtree: !inContinents && $("show-quadtree").checked,
+        showQuadtree: desiredTier() === "country" && !inRollup && $("show-quadtree").checked,
         quadtreeLevel:
           $("mode").value === "original"
             ? Number.MAX_SAFE_INTEGER
@@ -460,7 +464,7 @@ function render(refresh, time) {
       },
       activeGeojson,
       visibleOriginal,
-      inContinents ? [] : quadtree,
+      inRollup ? [] : quadtree,
       overlays,
     );
     drawStats = drawn.stats;
@@ -500,7 +504,7 @@ function requestLevel() {
   $("level-value").value = targetLevel;
   $("level-value").textContent = targetLevel;
   continent?.select(rawLevelForView(), pinnedLevel() !== undefined);
-  if (desiredTier() === "continent") {
+  if (desiredTier() !== "country") {
     syncTierStatus();
     return;
   }
@@ -540,7 +544,7 @@ function update(patch, { near = false } = {}) {
   schedule();
 }
 const gesture = createGlobeInteraction({
-  getMinZoom: () => bundledAtlas() ? CONTINENT_MIN_ZOOM : 0.6,
+  getMinZoom: () => bundledAtlas() ? LAND_MIN_ZOOM : 0.6,
   getState: goalView,
   getRenderedState: () => {
     advanceCamera();
@@ -630,7 +634,7 @@ async function init() {
   draw.cancelQuadtree();
   const id = ++epoch;
   ready = false;
-  camera.setLimits({ zMin: Math.log(bundledAtlas() ? CONTINENT_MIN_ZOOM : 0.6) });
+  camera.setLimits({ zMin: Math.log(bundledAtlas() ? LAND_MIN_ZOOM : 0.6) });
   regional.reset();
   frame = undefined;
   minimapFrame = undefined;
@@ -682,7 +686,7 @@ async function init() {
       throw new Error("Expected polygon countries");
     }
     if (bundledAtlas() && source.type === "Topology") {
-      continent = createContinentLayer({
+      continent = createGeographyLayer({
         source, resolution: sourceName, topojson: globalThis.topojson, d3: globalThis.d3,
         createClient: () => new GlobeWorkerClient(new Worker(
           new URL("./worker.mjs", import.meta.url), { type: "module" })),
@@ -690,7 +694,7 @@ async function init() {
         onRequest: () => { if (id === epoch && !disposed) requests++; },
         onChange: () => {
           if (id !== epoch || disposed || !ready) return;
-          if (continent?.error && desiredTier() === "country") requestLevel();
+          if (continent?.error || continent?.landError) requestLevel();
           else syncTierStatus();
           schedule();
         },
@@ -716,7 +720,7 @@ async function init() {
       onFrame: (f) => {
         if (id !== epoch || disposed) return;
         frame = f;
-        if (desiredTier() === "continent") { syncTierStatus(); schedule(); return; }
+        if (desiredTier() !== "country") { syncTierStatus(); schedule(); return; }
         if ($("mode").value === "liquid-globe")
           setStatus(
             (f.level === latest.target ? "Ready" : "Refining geometry…") +
