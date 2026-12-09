@@ -31,7 +31,7 @@ while interacting. The renderer intentionally omits the cable overlay.
 The local pinned demo dependencies are D3 7.9.2, topojson-client 3.1.0, and
 visionscarto-world-atlas 1.0.0 (Natural Earth-derived data) and us-atlas
 3.0.1 (US Census cartographic boundaries). These assets are served from the
-installed packages; 50m is the default and 110m is optional. The old
+installed packages; Auto is the default, drawing 110m before preparing 50m in background workers. Either resolution can be selected explicitly. The old
 world-atlas 2.0.2 remains a regression fixture. Review dependency and dataset
 licenses/provenance before distributing a public standalone bundle. The core
 has no new runtime dependencies. The original-geometry mode uses the same
@@ -296,7 +296,7 @@ Clipping reuses caps computed once from the full-detail source, builds ring
 vectors lazily for visible features only, and pairs exits to entries by sorted
 azimuth (`pairPieces`, identical to the O(c^2) reference). Cold clip time at
 50m dropped from 46-63 ms to 1-22 ms per view with identical output. Use
-`?atlas=110m|50m|fixture` to pick the initial atlas.
+`?atlas=auto|110m|50m|fixture` to choose progressive or fixed-resolution startup.
 
 ## Fractional LOD and repair
 

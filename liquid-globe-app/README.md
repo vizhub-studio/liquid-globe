@@ -56,3 +56,28 @@ The default browser parity suite continues to use `/migration/`.
 ## Regional scheduling and startup progress (implementation preview)
 
 The React globe uses a single shared regional geometry worker in addition to the source and global workers. Source downloads finish into the cache independently of geographic focus; a fresh camera update admits only eligible regional jobs. The worker serializes expensive jobs, retains a bounded approximate-weight hierarchy cache, and cooperatively cancels obsolete preparation at generator checkpoints. The startup progress bar reports actual stage-local work counts where known and indeterminate progress otherwise. The 4 ms computation slice is a soft target, not a measured cancellation bound; synchronous TopoJSON mesh extraction, sorting, and individual validation operations can overrun it. Both globe runtimes now share the regional worker. The canonical library build and query methods are asynchronous; internal synchronous references support parity tests and CPU-only benchmarks. Final browser and mobile-device validation remains necessary.
+
+## Progressive atlas startup
+
+Auto (the default) first prepares and draws the 110m atlas. Only after that
+draw does it queue the 50m source on the next animation frame. The source
+worker transfers cached, parsed topology directly to a separate geometry
+worker. Country decoding, topology dissolution, adjacency, spherical builds
+and rollup frame validation occur in workers. The active 110m workers continue
+servicing navigation. The candidate lazily prepares the requested country,
+continent or land tier and is promoted immediately before a draw when it can
+supply valid geometry for that tier; continuous navigation need not settle.
+The old session is disposed after the renderer switches references.
+
+The camera and compatible regional caches are retained; focus is recalculated
+against the new atlas. A failed background upgrade leaves the coarse globe
+usable; the existing diagnostics report the error. Explicit atlas selections,
+custom files, retry and unmount invalidate pending candidates. A source cache
+request already underway may finish into the shared bounded cache; it cannot
+publish a stale frame. Fixed-resolution URLs remain supported.
+
+Diagnostics include the active atlas, upgrade phase/error, first interactive
+and full-resolution draw time, and current/peak atlas geometry worker counts
+(excluding source and regional workers). Compare Auto with `?atlas=50m` in
+cold/warm sessions. Browser frame timings, input latency, long tasks, transient
+memory and physical-device performance require measured validation.

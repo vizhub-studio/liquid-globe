@@ -142,8 +142,10 @@ export function createAtlasUpgrade({ queue, cancel, start, changed = () => {} })
   }
   function promote(view, previousTier) {
     if (!candidate?.ready) return;
-    candidate.select(view, previousTier);
-    const problem = candidate.promotionError();
+    const selected = candidate;
+    selected.select(view, previousTier);
+    if (candidate !== selected) return;
+    const problem = selected.promotionError();
     if (problem) { fail(problem); return; }
     if (!candidate.canPromote(view)) return;
     const next = candidate;

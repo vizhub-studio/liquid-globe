@@ -6,7 +6,8 @@ import {
 } from "../../../examples/globe/geometry.mjs";
 import { packGeometry } from "../../../examples/globe/wire.mjs";
 import { resolveAtlasInit } from "../../../examples/globe/atlas-worker.mjs";
-let engine;
+import { selectContinentFrame, selectLandFrame } from "../../../examples/globe/continents.mjs";
+let engine, rollupOriginal, rollupKind;
 let queue = [];
 let running = false;
 const channel = new MessageChannel();
@@ -45,6 +46,8 @@ async function drain() {
         await respond(m, async () => {
           const { source, ...metadata } = await resolveAtlasInit(m, topojson, d3);
           const original = decodeCountries(source, topojson);
+          rollupKind = m.kind;
+          rollupOriginal = rollupKind ? original : undefined;
           let lastStage,
             lastProgress = -Infinity;
           engine = await createGlobeGeometryAsync(original, d3, {
@@ -71,7 +74,13 @@ async function drain() {
       else
         await respond(m, async () => {
           if (!engine) throw new Error("Geometry worker not initialized");
-          const frame = await engine.queryInterruptible(m.level, { yieldTurn });
+          let frame = await engine.queryInterruptible(m.level, { yieldTurn });
+          if (rollupKind === "land" || rollupKind === "continent") {
+            frame = rollupKind === "land"
+              ? selectLandFrame(rollupOriginal, frame, d3)
+              : selectContinentFrame(rollupOriginal, frame, d3);
+            frame = { ...frame, rollupValidated: true };
+          }
           const { geojson, ...rest } = frame;
           const { coords, meta } = packGeometry(geojson);
           return { frame: { ...rest, seq: m.id }, coords, meta };

@@ -40,8 +40,8 @@ export class GlobeWorkerClient {
       }
     });
   }
-  async init(source, onProgress) {
-    const res = await this.send("init", { source }, onProgress);
+  async init(source, onProgress, kind) {
+    const res = await this.send("init", { source, kind }, onProgress);
     this.original = res.original;
     return res;
   }

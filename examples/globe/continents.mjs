@@ -235,7 +235,8 @@ export function createContinentLayer({ source, resolution, topojson, d3,
   };
   const publish = (f) => {
     if (disposed) return;
-    frame = isLand ? selectLandFrame(original, f, d3) : selectContinentFrame(original, f, d3);
+    frame = f.rollupValidated ? f :
+      isLand ? selectLandFrame(original, f, d3) : selectContinentFrame(original, f, d3);
     onChange();
   };
   const query = (level) => {
@@ -270,7 +271,7 @@ export function createContinentLayer({ source, resolution, topojson, d3,
       } else original = dissolveContinents(source, resolution, topojson, d3, getLand);
       if (isLand) onChange(); // show the valid union while the worker builds
       client = createClient();
-      const res = await client.init(original);
+      const res = await client.init(original, undefined, kind);
       if (disposed) return;
       original = res.original ?? original;
       initialized = true;

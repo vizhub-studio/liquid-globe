@@ -511,11 +511,128 @@ export function registerGlobeSuite(test, expect, { entry }) {
     await expect(globe(page)).toHaveAttribute("data-land-error", "");
   });
 
+
+  // Hold the detailed source at the network boundary so these tests exercise
+  // navigation while the low-resolution globe is actually active.
+  async function holdDetailedAtlas(page) {
+    let release, requested = false, firstResolution;
+    const gate = new Promise(resolve => { release = resolve; });
+    await page.context().route("**/world/50m.json", async route => {
+      requested = true;
+      firstResolution = await globe(page).getAttribute("data-atlas-resolution");
+      const fail = await gate;
+      if (fail) await route.abort();
+      else await route.continue();
+    });
+    return { release, requested: () => requested, firstResolution: () => firstResolution };
+  }
+
+  for (const [tier, zoom] of [["land", 0.0625], ["continent", 0.5], ["country", 2]]) {
+    test("Auto atlas upgrade preserves " + tier + " view and minimap", async ({ page }) => {
+      test.slow();
+      const gate = await holdDetailedAtlas(page);
+      try {
+        await page.goto(entry + "?smooth=0");
+        await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "110m", { timeout: 60000 });
+        await expect.poll(gate.requested, { timeout: 60000 }).toBe(true);
+        await expect.poll(gate.firstResolution).toBe("110m");
+        await atlasView(page, [35, -15, 0], zoom);
+        await ready(page);
+        await expect(globe(page)).toHaveAttribute("data-rendered-tier", tier);
+        const before = await state(page);
+        // Record every diagnostic frame until the new atlas is rendered.
+        await page.evaluate(() => {
+          globalThis.atlasFrames = [];
+          const sample = () => {
+            const d = document.querySelector("#globe").dataset;
+            globalThis.atlasFrames.push([d.atlasResolution, d.vertices, d.renderedTier, d.minimapTier]);
+            if (d.atlasResolution !== "50m") requestAnimationFrame(sample);
+          };
+          requestAnimationFrame(sample);
+        });
+        gate.release(false);
+        await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "50m", { timeout: 90000 });
+        await ready(page);
+        await expect(globe(page)).toHaveAttribute("data-atlas-upgrade", "promoted");
+        await expect(globe(page)).toHaveAttribute("data-rendered-tier", tier);
+        await expect(globe(page)).toHaveAttribute("data-minimap-tier", tier);
+        const after = await state(page);
+        near(after.scale, before.scale);
+        after.rotation.forEach((v, i) => near(v, before.rotation[i]));
+        const frames = await page.evaluate(() => globalThis.atlasFrames);
+        expect(frames.length).toBeGreaterThan(0);
+        for (const [resolution, vertices, actual, mini] of frames) {
+          expect(["110m", "50m"]).toContain(resolution);
+          expect(Number(vertices)).toBeGreaterThan(0);
+          expect(actual).toBe(tier);
+          expect(mini).toBe(tier);
+        }
+        await expect.poll(async () => Number(await globe(page).getAttribute("data-atlas-workers"))).toBeLessThanOrEqual(3);
+        expect(Number(await globe(page).getAttribute("data-full-resolution-ms"))).toBeGreaterThanOrEqual(
+          Number(await globe(page).getAttribute("data-first-interactive-ms")));
+      } finally { gate.release(false); }
+    });
+  }
+
+  test("Auto upgrade failure retains working 110m atlas", async ({ page }) => {
+    test.slow();
+    const gate = await holdDetailedAtlas(page);
+    try {
+      await page.goto(entry + "?smooth=0");
+      await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "110m", { timeout: 60000 });
+      await expect.poll(gate.requested, { timeout: 60000 }).toBe(true);
+      gate.release(true);
+      await expect(globe(page)).toHaveAttribute("data-atlas-upgrade", "failed", { timeout: 60000 });
+      await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "110m");
+      await atlasView(page, [20, -10, 0], 2);
+      await ready(page);
+      await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "110m");
+      await expect(globe(page)).not.toHaveAttribute("data-atlas-upgrade-error", "");
+    } finally { gate.release(true); }
+  });
+
+  test("manual selection supersedes pending detailed atlas", async ({ page }) => {
+    test.slow();
+    const gate = await holdDetailedAtlas(page);
+    try {
+      await page.goto(entry + "?smooth=0");
+      await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "110m", { timeout: 60000 });
+      await expect.poll(gate.requested, { timeout: 60000 }).toBe(true);
+      await page.locator("#atlas").evaluate(el => {
+        el.value = "fixture";
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await ready(page);
+      await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "fixture");
+      gate.release(false);
+      await expect(globe(page)).toHaveAttribute("data-atlas-upgrade", "fixed");
+      await expect(globe(page)).toHaveAttribute("data-atlas-workers", "1");
+      await atlasView(page, [15, -15, 0], 2);
+      await ready(page);
+      await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "fixture");
+    } finally { gate.release(false); }
+  });
+
+  test("explicit 110m mode does not request 50m", async ({ page }) => {
+    test.slow();
+    let detailed = 0;
+    await page.context().route("**/world/50m.json", async route => {
+      detailed++;
+      await route.continue();
+    });
+    await page.goto(entry + "?atlas=110m&smooth=0");
+    await ready(page);
+    await expect(globe(page)).toHaveAttribute("data-atlas-upgrade", "fixed");
+    await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "110m");
+    expect(detailed).toBe(0);
+  });
+
   test("default real atlas loads, reduces geometry and matches full-detail pixels across views", async ({
     page,
   }) => {
     test.slow();
     await page.goto(entry + "?smooth=0");
+    await expect(globe(page)).toHaveAttribute("data-atlas-resolution", "50m", { timeout: 90000 });
     await ready(page);
     await manual(page, 4.2);
     const a = await state(page);

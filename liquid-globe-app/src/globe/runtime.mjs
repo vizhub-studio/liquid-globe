@@ -455,6 +455,8 @@ export function mountGlobe(root) {
       atlasSelection: selectedFile ? "custom" : sourceName,
       atlasUpgrade: upgrade.phase,
       atlasUpgradeError: upgrade.error,
+      atlasWorkers: String(atlasWorkers),
+      peakAtlasWorkers: String(peakAtlasWorkers),
       firstInteractiveMs: String(upgrade.firstMs ?? ""),
       fullResolutionMs: String(upgrade.fullMs ?? ""),
       requestedTier: desiredTier(),
@@ -895,13 +897,25 @@ export function mountGlobe(root) {
     return { raw: rawLevelForView(), pinned: pinnedLevel() !== undefined,
       level: targetLevelForView(), original: $("mode").value === "original" };
   }
+  let atlasWorkers = 0, peakAtlasWorkers = 0;
+  function countedClient(worker) {
+    const client = new GlobeWorkerClient(worker);
+    atlasWorkers++;
+    peakAtlasWorkers = Math.max(peakAtlasWorkers, atlasWorkers);
+    const dispose = client.dispose.bind(client);
+    client.dispose = (reason) => {
+      if (!client.closed) atlasWorkers--;
+      dispose(reason);
+    };
+    return client;
+  }
   function makeAtlas(resolution, background = false) {
     const id = epoch;
     const file = selectedFile;
     const atlas = resolution === "110m" || resolution === "50m";
     return createAtlasSession({
       resolution, d3: d3, prewarm: !background,
-      createClient: () => new GlobeWorkerClient(new Worker(new URL("./worker.mjs", import.meta.url), {
+      createClient: () => countedClient(new Worker(new URL("./worker.mjs", import.meta.url), {
         type: "module", name: "liquid-globe-geometry",
       })),
       connectAtlas: atlas ? (onError) => geometryCache.connect(geometryAsset("world/" + resolution + ".json"), onError) : undefined,
@@ -970,6 +984,7 @@ export function mountGlobe(root) {
     initialSession = undefined;
     activeSession?.dispose();
     activeSession = undefined;
+    peakAtlasWorkers = atlasWorkers;
     camera.setLimits({ zMin: Math.log(bundledAtlas() ? LAND_MIN_ZOOM : 0.6) });
     syncState();
     gesture.rebase();
@@ -1122,6 +1137,8 @@ export function mountGlobe(root) {
     upgrade.reset(false);
     initialSession?.dispose();
     activeSession?.dispose();
+    initialSession = activeSession = undefined;
+    frame = minimapFrame = original = continent = latest = undefined;
     regional.reset();
     geometryCache.dispose();
     detach();

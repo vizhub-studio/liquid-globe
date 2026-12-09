@@ -293,6 +293,8 @@ function diagnostics() {
     atlasSelection: selectedFile ? "custom" : sourceName,
     atlasUpgrade: upgrade.phase,
     atlasUpgradeError: upgrade.error,
+    atlasWorkers: String(atlasWorkers),
+    peakAtlasWorkers: String(peakAtlasWorkers),
     firstInteractiveMs: String(upgrade.firstMs ?? ""),
     fullResolutionMs: String(upgrade.fullMs ?? ""),
     requestedTier: desiredTier(),
@@ -645,13 +647,25 @@ function viewForAtlas() {
   return { raw: rawLevelForView(), pinned: pinnedLevel() !== undefined,
     level: targetLevelForView(), original: $("mode").value === "original" };
 }
+let atlasWorkers = 0, peakAtlasWorkers = 0;
+function countedClient(worker) {
+  const client = new GlobeWorkerClient(worker);
+  atlasWorkers++;
+  peakAtlasWorkers = Math.max(peakAtlasWorkers, atlasWorkers);
+  const dispose = client.dispose.bind(client);
+  client.dispose = (reason) => {
+    if (!client.closed) atlasWorkers--;
+    dispose(reason);
+  };
+  return client;
+}
 function makeAtlas(resolution, background = false) {
   const id = epoch;
   const file = selectedFile;
   const atlas = resolution === "110m" || resolution === "50m";
   return createAtlasSession({
     resolution, d3: globalThis.d3, prewarm: !background,
-    createClient: () => new GlobeWorkerClient(new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" })),
+    createClient: () => countedClient(new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" })),
     connectAtlas: atlas ? (onError) => geometryCache.connect("../../node_modules/visionscarto-world-atlas/world/" + resolution + ".json", onError) : undefined,
     loadCustom: async () => {
       if (!file) return { source: fixture, bytes: 0 };
@@ -716,6 +730,7 @@ async function init() {
   initialSession = undefined;
   activeSession?.dispose();
   activeSession = undefined;
+  peakAtlasWorkers = atlasWorkers;
   camera.setLimits({ zMin: Math.log(bundledAtlas() ? LAND_MIN_ZOOM : 0.6) });
   syncState();
   gesture.rebase();
@@ -828,6 +843,8 @@ window.addEventListener(
     upgrade.reset(false);
     initialSession?.dispose();
     activeSession?.dispose();
+    initialSession = activeSession = undefined;
+    frame = minimapFrame = original = continent = latest = undefined;
     regional.reset();
     geometryCache.dispose();
     detach();
