@@ -239,3 +239,20 @@ test("instant tuning gives no ramp and no coasting", () => {
   assert.equal(c.vel[2], 0);
   assert.equal(c.thrusting, false);
 });
+
+test("tightening the zoom floor clamps an idle camera and clears outward velocity", () => {
+  const c = createCamera({ limits: { zMin: Math.log(0.0625), zMax: Math.log(256) } });
+  c.setGoal({ lon: 45, lat: -20, z: Math.log(0.0625) });
+  c.snap();
+  c.vel[2] = -1;
+  c.setLimits({ zMin: Math.log(0.6) });
+  assert.equal(c.pos[2], Math.log(0.6));
+  assert.equal(c.goal[2], Math.log(0.6));
+  assert.equal(c.vel[2], 0);
+  assert.deepEqual(c.pos.slice(0,2), [45,-20]);
+  c.setLimits({ zMin: Math.log(0.0625) });
+  assert.equal(c.pos[2], Math.log(0.6));
+  c.setGoal({z: Math.log(0.0625)});
+  c.snap();
+  assert.equal(c.pos[2], Math.log(0.0625));
+});

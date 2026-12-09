@@ -13,6 +13,7 @@ import {
 } from "../examples/globe/clip.mjs";
 import { lonLatToVec, orthographicViewCone } from "../examples/globe/cull.mjs";
 import { decodeCountries } from "../examples/globe/geometry.mjs";
+import { dissolveLand } from "../examples/globe/continents.mjs";
 import { createGlobeRenderer } from "../examples/globe/map.mjs";
 
 const require = createRequire(import.meta.url);
@@ -580,4 +581,31 @@ test("createGlobeRenderer with clip returns the drawn geometry and stats", () =>
     createGlobeRenderer(d3, ctx, { cull: true })(state, fc).stats,
     null,
   );
+});
+
+test("global dissolved land MultiPolygon clips without losing visible components", async () => {
+  const source = JSON.parse(await readFile(new URL(
+    "../node_modules/visionscarto-world-atlas/world/110m.json", import.meta.url), "utf8"));
+  const land = dissolveLand(source, topojson, d3);
+  const clip = createViewClipper();
+  const width = 800, height = 600, translation = [400,300];
+  for (const rotation of [[0,0,0],[180,4,0],[0,88,0],[0,-90,0]]) {
+    const state = {width,height,translation,rotation,scale:18.75};
+    const {geojson,stats} = clip(land,state);
+    assert.equal(stats.mode,"cull");
+    assert.equal(geojson.features.length,1);
+    assert.equal(geojson.features[0].id,"land");
+    const projection = d3.geoOrthographic().rotate(rotation).scale(state.scale)
+      .translate(translation);
+    const path = d3.geoPath(projection);
+    assert.ok(path(geojson), "visible land at " + rotation);
+    const w = windowAt(-rotation[0],-rotation[1],20);
+    const clipped = clipToWindow(land,w);
+    const rnd = rng(42);
+    for (let i=0; i<40; i++) {
+      const p = pointIn(w,rnd);
+      assert.equal(d3.geoContains(clipped.geojson,p),d3.geoContains(land,p),
+        "land clipping at " + rotation + " / " + p);
+    }
+  }
 });
