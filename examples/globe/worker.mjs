@@ -3,6 +3,7 @@ import "../../node_modules/d3/dist/d3.min.js";
 import "../../node_modules/topojson-client/dist/topojson-client.min.js";
 import { createGlobeGeometryAsync, decodeCountries } from "./geometry.mjs";
 import { packGeometry } from "./wire.mjs";
+import { resolveAtlasInit } from "./atlas-worker.mjs";
 let engine;
 let queue = [];
 let running = false;
@@ -40,12 +41,14 @@ async function drain() {
       const m = queue.shift();
       if (m.type === "init")
         await respond(m, async () => {
-          const original = decodeCountries(m.source, self.topojson);
+          const { source, ...metadata } = await resolveAtlasInit(m, self.topojson, self.d3);
+          const original = decodeCountries(source, self.topojson);
           engine = await createGlobeGeometryAsync(original, self.d3, {
             yieldTurn,
           });
           return {
             original,
+            ...metadata,
             quadtree: engine.quadtree,
             sourceVertices: engine.sourceVertices,
             buildMs: engine.buildMs,

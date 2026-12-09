@@ -5,6 +5,7 @@ import {
   decodeCountries,
 } from "../../../examples/globe/geometry.mjs";
 import { packGeometry } from "../../../examples/globe/wire.mjs";
+import { resolveAtlasInit } from "../../../examples/globe/atlas-worker.mjs";
 let engine;
 let queue = [];
 let running = false;
@@ -42,7 +43,8 @@ async function drain() {
       const m = queue.shift();
       if (m.type === "init")
         await respond(m, async () => {
-          const original = decodeCountries(m.source, topojson);
+          const { source, ...metadata } = await resolveAtlasInit(m, topojson, d3);
+          const original = decodeCountries(source, topojson);
           let lastStage,
             lastProgress = -Infinity;
           engine = await createGlobeGeometryAsync(original, d3, {
@@ -58,6 +60,7 @@ async function drain() {
           });
           return {
             original,
+            ...metadata,
             quadtree: engine.quadtree,
             sourceVertices: engine.sourceVertices,
             buildMs: engine.buildMs,

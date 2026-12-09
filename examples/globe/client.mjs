@@ -25,14 +25,15 @@ export class GlobeWorkerClient {
     };
     worker.addEventListener("message", this.message);
     worker.addEventListener("error", this.error);
+    worker.addEventListener("messageerror", this.error);
   }
-  send(type, data, onProgress) {
+  send(type, data, onProgress, transfer = []) {
     if (this.closed) return Promise.reject(new Error("Worker closed"));
     const id = ++this.id;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject, onProgress });
       try {
-        this.worker.postMessage({ id, type, ...data });
+        this.worker.postMessage({ id, type, ...data }, transfer);
       } catch (e) {
         this.pending.delete(id);
         reject(e);
@@ -41,6 +42,11 @@ export class GlobeWorkerClient {
   }
   async init(source, onProgress) {
     const res = await this.send("init", { source }, onProgress);
+    this.original = res.original;
+    return res;
+  }
+  async initAtlas(port, resolution, onProgress) {
+    const res = await this.send("init", { port, resolution }, onProgress, [port]);
     this.original = res.original;
     return res;
   }
@@ -61,6 +67,7 @@ export class GlobeWorkerClient {
     this.closed = true;
     this.worker.removeEventListener("message", this.message);
     this.worker.removeEventListener("error", this.error);
+    this.worker.removeEventListener("messageerror", this.error);
     for (const p of this.pending.values()) p.reject(error);
     this.pending.clear();
     this.worker.terminate();

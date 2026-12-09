@@ -1,4 +1,4 @@
-import { createGeographyLayer, LAND_MIN_ZOOM } from "../../../examples/globe/continents.mjs";
+import { LAND_MIN_ZOOM } from "../../../examples/globe/continents.mjs";
 import { rawLevelForZoom, quantizeAutoLevel, MAX_LEVEL as MAX_GEOMETRY_LEVEL } from "../../../examples/globe/lod.mjs";
 import {
   createGeographicFocus,
@@ -18,7 +18,6 @@ import {
 import { createCamera } from "../../../examples/globe/physics.mjs";
 import {
   MIN_AUTO_LEVEL,
-  createLatestGeometry,
 } from "../../../examples/globe/lod.mjs";
 import {
   createGlobeRenderer,
@@ -26,6 +25,7 @@ import {
 } from "../../../examples/globe/map.mjs";
 import { createMinimapRenderer } from "../../../examples/globe/minimap.mjs";
 import { GlobeWorkerClient } from "../../../examples/globe/client.mjs";
+import { createAtlasSession, createAtlasUpgrade } from "../../../examples/globe/atlas-session.mjs";
 import { fixture } from "../../../examples/globe/fixture.mjs";
 import { createSourceClient } from "../../../examples/globe/source-client.mjs";
 import {
@@ -159,15 +159,15 @@ export function mountGlobe(root) {
     continent,
     minimapFrame,
     frame,
-    client,
     latest,
     quadtree = [],
     epoch = 0,
     raf = 0,
     ready = false,
-    sourceName = "50m",
+    sourceName = "auto",
     selectedFile = null,
-    abort,
+    activeSession,
+    initialSession,
     disposed = false;
   const geometryCache = createSourceClient(
     new Worker(
@@ -303,7 +303,7 @@ export function mountGlobe(root) {
     status.textContent = text;
     status.dataset.phase = phase;
   }
-  const bundledAtlas = () => !selectedFile && ["50m", "110m"].includes(sourceName);
+  const bundledAtlas = () => !selectedFile && ["auto", "50m", "110m"].includes(sourceName);
   const desiredTier = () => continent?.tier ?? "country";
   const renderedTier = () => continent?.renderedTier($("mode").value === "original") ?? "country";
   const activeFrame = () => renderedTier() !== "country" ? continent?.frameFor(renderedTier()) : frame;
@@ -410,6 +410,8 @@ export function mountGlobe(root) {
             " ms"
           : "—"),
       "Atlas payload: " + atlasBytes + " bytes | geometry queries: " + requests,
+      "Atlas: " + (activeSession?.resolution ?? sourceName) + " | " + upgrade.phase +
+        (upgrade.error ? " | Upgrade failed: " + upgrade.error : ""),
       "Geometry cache: " +
         JSON.stringify({ ...geometryCache.stats(), byUrl: undefined }),
       "Regional cache: " + JSON.stringify(regional.cacheStats()),
@@ -449,6 +451,12 @@ export function mountGlobe(root) {
       requests: String(requests),
       renderedLevel: String(frame?.level ?? ""),
       targetLevel: String(activeTarget() ?? ""),
+      atlasResolution: ready ? activeSession?.resolution ?? "" : "",
+      atlasSelection: selectedFile ? "custom" : sourceName,
+      atlasUpgrade: upgrade.phase,
+      atlasUpgradeError: upgrade.error,
+      firstInteractiveMs: String(upgrade.firstMs ?? ""),
+      fullResolutionMs: String(upgrade.fullMs ?? ""),
       requestedTier: desiredTier(),
       renderedTier: renderedTier(),
       minimapTier: renderedTier(),
@@ -572,6 +580,7 @@ export function mountGlobe(root) {
   }
   function render(refresh, time) {
     {
+      if (maybePromote()) refresh = true;
       const start = performance.now();
       const inRollup = renderedTier() !== "country";
       const visibleOriginal = inRollup ? continent.originalFor(renderedTier()) : original;
@@ -654,6 +663,7 @@ export function mountGlobe(root) {
           drawn.visible,
         );
       frameMs = performance.now() - start;
+      if (activeGeojson?.features?.length) upgrade.painted();
       if (refresh) diagnostics();
     }
   }
@@ -881,10 +891,85 @@ export function mountGlobe(root) {
     setStatus("Geometry error: " + (e.message ?? e), "error");
     schedule();
   }
+  function viewForAtlas() {
+    return { raw: rawLevelForView(), pinned: pinnedLevel() !== undefined,
+      level: targetLevelForView(), original: $("mode").value === "original" };
+  }
+  function makeAtlas(resolution, background = false) {
+    const id = epoch;
+    const file = selectedFile;
+    const atlas = resolution === "110m" || resolution === "50m";
+    return createAtlasSession({
+      resolution, d3: d3, prewarm: !background,
+      createClient: () => new GlobeWorkerClient(new Worker(new URL("./worker.mjs", import.meta.url), {
+        type: "module", name: "liquid-globe-geometry",
+      })),
+      connectAtlas: atlas ? (onError) => geometryCache.connect(geometryAsset("world/" + resolution + ".json"), onError) : undefined,
+      loadCustom: async () => {
+        if (!file) return { source: fixture, bytes: 0 };
+        const text = await file.text();
+        return { source: JSON.parse(text), bytes: new TextEncoder().encode(text).length };
+      },
+      onProgress: (progress) => {
+          if (id === epoch && !disposed && !background) startupProgress(progress);
+        },
+      onRequest: () => { if (id === epoch && !disposed) requests++; },
+      onChange: (session) => {
+        if (id !== epoch || disposed) return;
+        if (session === activeSession && ready) {
+          frame = session.frame;
+          startupProgress(null);
+          requestLevel();
+        }
+        if (session === activeSession || session === upgrade.candidate) schedule();
+      },
+      onError: (session, reason) => {
+        if (id !== epoch || disposed) return;
+        if (session === activeSession && desiredTier() === "country" &&
+            $("mode").value === "liquid-globe") error(reason);
+        else upgrade.candidateFailed(session, reason);
+      },
+    });
+  }
+  const upgrade = createAtlasUpgrade({
+    queue: (fn) => requestAnimationFrame(fn),
+    cancel: (id) => cancelAnimationFrame(id),
+    start: () => makeAtlas("50m", true),
+    changed: () => schedule(),
+  });
+  function activate(session) {
+    const previous = activeSession;
+    activeSession = session;
+    original = session.original;
+    continent = session.geography;
+    frame = session.frame;
+    minimapFrame = session.minimapFrame;
+    latest = session.latest;
+    quadtree = session.quadtree;
+    atlasBytes = session.bytes;
+    focusResolver.setCountries(original.features, session.adjacency);
+    draw.cancelQuadtree();
+    ready = true;
+    previous?.dispose();
+    session.geography?.activate();
+    startupProgress(null);
+    requestLevel();
+    schedule();
+  }
+  function maybePromote() {
+    if (!ready || disposed) return;
+    const candidate = upgrade.promote(viewForAtlas(), continent?.requestedTier);
+    if (candidate) { activate(candidate); return true; }
+  }
   async function init() {
     draw.cancelQuadtree();
     const id = ++epoch;
     ready = false;
+    upgrade.reset(!selectedFile && sourceName === "auto");
+    initialSession?.dispose();
+    initialSession = undefined;
+    activeSession?.dispose();
+    activeSession = undefined;
     camera.setLimits({ zMin: Math.log(bundledAtlas() ? LAND_MIN_ZOOM : 0.6) });
     syncState();
     gesture.rebase();
@@ -896,127 +981,19 @@ export function mountGlobe(root) {
     quadtree = [];
     requests = 0;
     atlasBytes = 0;
-    latest?.dispose();
-    continent?.dispose();
+    latest = undefined;
     continent = undefined;
-    client?.dispose();
-    abort?.abort();
-    abort = new AbortController();
     setStatus("Loading geometry…", "loading");
     startupProgress({ stage: "Loading geometry" });
     schedule();
     try {
-      let source;
-      if (selectedFile) {
-        const text = await selectedFile.text();
-        atlasBytes = new TextEncoder().encode(text).length;
-        source = JSON.parse(text);
-      } else if (sourceName === "fixture") {
-        source = fixture;
-        atlasBytes = 0;
-      } else {
-        const cached = await geometryCache.load(
-          geometryAsset("world/" + sourceName + ".json"),
-        );
-        if (id !== epoch || disposed) return;
-        atlasBytes = cached.bytes;
-        source = cached.data;
-      }
-      if (id !== epoch || disposed) return;
-      original =
-        source.type === "Topology"
-          ? topojson.feature(source, source.objects.countries)
-          : source;
-      if (
-        original?.type !== "FeatureCollection" ||
-        !original.features.length ||
-        original.features.some(
-          (f) => !["Polygon", "MultiPolygon"].includes(f.geometry?.type),
-        )
-      ) {
-        original = undefined;
-        throw new Error("Expected polygon countries");
-      }
-      if (bundledAtlas() && source.type === "Topology") {
-        continent = createGeographyLayer({
-          source, resolution: sourceName, topojson: topojson, d3: d3,
-          createClient: () => new GlobeWorkerClient(new Worker(
-            new URL("./worker.mjs", import.meta.url), { type: "module" })),
-          createScheduler: createLatestGeometry,
-          onRequest: () => { if (id === epoch && !disposed) requests++; },
-          onChange: () => {
-            if (id !== epoch || disposed || !ready) return;
-            if (continent?.error || continent?.landError) requestLevel();
-            else syncTierStatus();
-            schedule();
-          },
-        });
-      }
-      focusResolver.setCountries(
-        original.features,
-        source.type === "Topology"
-          ? topojson.neighbors(source.objects.countries.geometries)
-          : [],
-      );
-      schedule();
-      setStatus("Preparing spherical geometry…", "loading");
-      const current = new GlobeWorkerClient(
-        new Worker(new URL("./worker.mjs", import.meta.url), {
-          type: "module",
-          name: "liquid-globe-geometry",
-        }),
-      );
-      client = current;
-      startupProgress({ stage: "Preparing spherical geometry" });
-      const result = await current.init(original, (progress) => {
-        if (id === epoch && !disposed) startupProgress(progress);
-      });
-      if (id !== epoch || disposed) return;
-      original = result.original;
-      quadtree = result.quadtree ?? [];
-      latest = createLatestGeometry({
-        request: (l) => {
-          requests++;
-          schedule();
-          return current.query(l);
-        },
-        onFrame: (f) => {
-          if (id !== epoch || disposed) return;
-          startupProgress(null);
-          frame = f;
-          if (desiredTier() !== "country") { syncTierStatus(); schedule(); return; }
-          if ($("mode").value === "liquid-globe")
-            setStatus(
-              (f.level === latest.target ? "Ready" : "Refining geometry…") +
-                " · LOD " +
-                f.level +
-                " · " +
-                f.vertices +
-                " / " +
-                f.sourceVertices +
-                " vertices" +
-                (f.fallbackGroups || f.invalidGroups
-                  ? " · source fallback/invalid coarse geometry"
-                  : ""),
-              f.level === latest.target ? "ready" : "loading",
-            );
-          schedule();
-        },
-        onError: (e) => {
-          if (desiredTier() === "country" && $("mode").value === "liquid-globe") error(e);
-        },
-      });
-      startupProgress({ stage: "Reconstructing initial geometry" });
-      const mini = await current.query(MIN_AUTO_LEVEL);
-      if (id !== epoch || disposed) return;
-      minimapFrame = mini;
-      frame = mini;
-      ready = true;
-      if ($("mode").value === "original") startupProgress(null);
-      if ($("mode").value === "original")
-        setStatus("Original geometry", "ready");
-      requestLevel();
-      schedule();
+      const resolution = selectedFile ? "custom" : sourceName === "auto" ? "110m" : sourceName;
+      const session = makeAtlas(resolution);
+      initialSession = session;
+      await session.initialized;
+      if (id !== epoch || disposed) { session.dispose(); return; }
+      initialSession = undefined;
+      activate(session);
     } catch (e) {
       if (id === epoch && !disposed && e.name !== "AbortError") error(e);
     }
@@ -1142,13 +1119,11 @@ export function mountGlobe(root) {
     lifetime.abort();
     if (globalThis.globeDebug === debug) delete globalThis.globeDebug;
     epoch++;
-    abort?.abort();
+    upgrade.reset(false);
+    initialSession?.dispose();
+    activeSession?.dispose();
     regional.reset();
     geometryCache.dispose();
-    latest?.dispose();
-    continent?.dispose();
-    continent = undefined;
-    client?.dispose();
     detach();
     detachKeyboard();
     observer.disconnect();
