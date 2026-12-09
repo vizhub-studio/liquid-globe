@@ -81,16 +81,20 @@ export function createSourceClient(
     dispose: () => fail(new DOMException("Disposed", "AbortError")),
   };
 }
-export function receiveSource(port) {
+export function receiveSourceResult(port) {
   return new Promise((resolve, reject) => {
     port.onmessage = ({ data }) => {
       port.close();
       if (data.error) reject(new Error(data.error));
-      else resolve(data.result.data);
+      else resolve(data.result);
     };
     port.onmessageerror = () => {
       port.close();
       reject(new Error("Unable to deserialize regional source"));
     };
   });
+}
+
+export async function receiveSource(port) {
+  return (await receiveSourceResult(port)).data;
 }

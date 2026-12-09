@@ -181,7 +181,8 @@ export default function App() {
             <summary>Data source</summary>
             <label>
               Atlas
-              <select id="atlas" defaultValue="50m">
+              <select id="atlas" defaultValue="auto">
+                <option value="auto">Auto (110m → 50m)</option>
                 <option value="110m">110m</option>
                 <option value="50m">50m</option>
                 <option value="fixture">Test fixture</option>

@@ -216,11 +216,11 @@ export function selectLandFrame(original, f, d3) {
 // No worker is created for unsupported/custom sources.
 export function createContinentLayer({ source, resolution, topojson, d3,
   createClient, createScheduler, onChange = () => {}, onRequest = () => {},
-  getLand, kind = "continent" }) {
+  getLand, kind = "continent", prepared, prewarm = true }) {
   const isLand = kind === "land";
   const levelFor = isLand ? landLevel : continentLevel;
   let original, frame, client, scheduler, error, desired, tier, disposed = false;
-  let initialized = false;
+  let initialized = false, started = false;
   const fail = (e) => {
     if (disposed) return;
     error = String(e?.message ?? e);
@@ -235,7 +235,8 @@ export function createContinentLayer({ source, resolution, topojson, d3,
   };
   const publish = (f) => {
     if (disposed) return;
-    frame = isLand ? selectLandFrame(original, f, d3) : selectContinentFrame(original, f, d3);
+    frame = f.rollupValidated ? f :
+      isLand ? selectLandFrame(original, f, d3) : selectContinentFrame(original, f, d3);
     onChange();
   };
   const query = (level) => {
@@ -250,7 +251,10 @@ export function createContinentLayer({ source, resolution, topojson, d3,
       : (next === "country" ? "country" : "continent");
     desired = levelFor(raw);
     if (isLand && error && original && frame) frame = { ...frame, level: desired };
-    if (tier === kind) query(desired);
+    if (tier === kind) {
+      ensureStarted();
+      query(desired);
+    }
     return tier;
   };
   const dispose = () => {
@@ -260,11 +264,14 @@ export function createContinentLayer({ source, resolution, topojson, d3,
   };
   const start = async () => {
     try {
-      original = isLand ? (getLand ? getLand() : dissolveLand(source, topojson, d3))
-        : dissolveContinents(source, resolution, topojson, d3, getLand);
+      if (isLand) original = getLand ? getLand() : dissolveLand(source, topojson, d3);
+      else if (prepared) {
+        if (prepared.continentError) throw new Error(prepared.continentError);
+        original = prepared.continent;
+      } else original = dissolveContinents(source, resolution, topojson, d3, getLand);
       if (isLand) onChange(); // show the valid union while the worker builds
       client = createClient();
-      const res = await client.init(original);
+      const res = await client.init(original, undefined, kind);
       if (disposed) return;
       original = res.original ?? original;
       initialized = true;
@@ -280,9 +287,14 @@ export function createContinentLayer({ source, resolution, topojson, d3,
     } catch (e) { fail(e); }
   };
   // Defer start so the caller can store the layer before callbacks fire.
-  void Promise.resolve().then(() => { if (!disposed) return start(); });
+  function ensureStarted() {
+    if (started || disposed) return;
+    started = true;
+    void Promise.resolve().then(() => { if (!disposed) return start(); });
+  }
+  if (prewarm) ensureStarted();
   return {
-    select, dispose,
+    select, dispose, prewarm: ensureStarted,
     get tier() { return tier ?? "country"; },
     get target() { return desired; },
     get original() { return original; },
@@ -297,8 +309,12 @@ export function createContinentLayer({ source, resolution, topojson, d3,
 // Both controllers share the all-country union, not simplified GeoJSON.
 export function createGeographyLayer(options) {
   let union, unionError, land, raw, wanted, disposed = false;
-  let sourceFrame;
+  let sourceFrame, prewarmEnabled = options.prewarm !== false;
   const getLand = () => {
+    if (options.prepared) {
+      if (options.prepared.landError) throw new Error(options.prepared.landError);
+      return options.prepared.land;
+    }
     if (unionError) throw unionError;
     if (!union) {
       try { union = dissolveLand(options.source, options.topojson, options.d3); }
@@ -307,11 +323,11 @@ export function createGeographyLayer(options) {
     return union;
   };
   const continent = createContinentLayer({ ...options, getLand });
-  const select = (level, pinned = false) => {
+  const select = (level, pinned = false, previous = wanted) => {
     raw = level;
-    wanted = geographyTier(raw, wanted, pinned);
-    if (!land && (wanted === "land" || (!pinned && raw < 2.5))) {
-      land = createContinentLayer({ ...options, getLand, kind: "land" });
+    wanted = geographyTier(raw, previous, pinned);
+    if (!land && (wanted === "land" || (prewarmEnabled && !pinned && raw < 2.5))) {
+      land = createContinentLayer({ ...options, getLand, kind: "land", prewarm: prewarmEnabled });
     }
     // Do not enqueue new queries for inactive layers. In-flight work remains
     // bounded and may populate its own cache, but can never select the tier.
@@ -338,6 +354,11 @@ export function createGeographyLayer(options) {
   };
   return {
     select, renderedTier,
+    activate() {
+      if (disposed) return;
+      prewarmEnabled = true;
+      continent.prewarm();
+    },
     dispose() { if (disposed) return; disposed = true; continent.dispose(); land?.dispose(); },
     get tier() { return tier(); },
     get requestedTier() { return wanted ?? "country"; },

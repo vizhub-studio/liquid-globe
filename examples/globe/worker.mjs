@@ -3,7 +3,9 @@ import "../../node_modules/d3/dist/d3.min.js";
 import "../../node_modules/topojson-client/dist/topojson-client.min.js";
 import { createGlobeGeometryAsync, decodeCountries } from "./geometry.mjs";
 import { packGeometry } from "./wire.mjs";
-let engine;
+import { resolveAtlasInit } from "./atlas-worker.mjs";
+import { selectContinentFrame, selectLandFrame } from "./continents.mjs";
+let engine, rollupOriginal, rollupKind;
 let queue = [];
 let running = false;
 const channel = new MessageChannel();
@@ -40,12 +42,16 @@ async function drain() {
       const m = queue.shift();
       if (m.type === "init")
         await respond(m, async () => {
-          const original = decodeCountries(m.source, self.topojson);
+          const { source, ...metadata } = await resolveAtlasInit(m, self.topojson, self.d3);
+          const original = decodeCountries(source, self.topojson);
+          rollupKind = m.kind;
+          rollupOriginal = rollupKind ? original : undefined;
           engine = await createGlobeGeometryAsync(original, self.d3, {
             yieldTurn,
           });
           return {
             original,
+            ...metadata,
             quadtree: engine.quadtree,
             sourceVertices: engine.sourceVertices,
             buildMs: engine.buildMs,
@@ -56,7 +62,13 @@ async function drain() {
       else
         await respond(m, async () => {
           if (!engine) throw new Error("Geometry worker not initialized");
-          const frame = await engine.queryInterruptible(m.level, { yieldTurn });
+          let frame = await engine.queryInterruptible(m.level, { yieldTurn });
+          if (rollupKind === "land" || rollupKind === "continent") {
+            frame = rollupKind === "land"
+              ? selectLandFrame(rollupOriginal, frame, self.d3)
+              : selectContinentFrame(rollupOriginal, frame, self.d3);
+            frame = { ...frame, rollupValidated: true };
+          }
           const { geojson, ...rest } = frame;
           const { coords, meta } = packGeometry(geojson);
           return { frame: { ...rest, seq: m.id }, coords, meta };
